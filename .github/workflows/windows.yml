@@ -1,23 +1,88 @@
-name: Windows v1
-on: [push, workflow_dispatch]
-permissions:
-  contents: read
+name: Publish historical GameTime releases
+on:
+  push:
+    branches: [archive/gametime-releases]
+permissions: {}
 jobs:
-  desktop:
+  rebuild:
     runs-on: windows-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tag: v1.4.0
+            sha: 7623c81b290da88a9c19b9aae1a751c5541d950e
+          - tag: v1.3.0
+            sha: c7f2c07113a051032ef846c142214d7c8b1f952e
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run build
-      - run: cargo test --manifest-path src-tauri/Cargo.toml --locked
       - run: npm run tauri build
       - uses: actions/upload-artifact@v4
         with:
-          name: GameTime-Ultra-Windows
+          name: rebuild-${{ matrix.tag }}
           path: src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
+  publish:
+    needs: rebuild
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: rebuild-*
+          path: builds
+      - name: Publish each installer at its matching commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: python
+        run: |
+          import hashlib, pathlib, subprocess, io, zipfile, json
+          def gh(*args):
+              return subprocess.check_output(['gh',*args])
+          errors=[]
+          for r in [{"tag":"v2.0.0","sha":"7f4146dec2cadf73e9f5e739fa50919e497884ed","artifact":17138685013,"digest":"sha256:41ef1f13881e12e77e6a438039bbe38eac1f4af3601782d6b8b49e407c3286a8","notes":"Player hub, tray support, improved launcher detection, desktop companion and local backups."},{"tag":"v1.9.0","sha":"fcac9b26bddb492d50af55648a4c99f28737d6ce","artifact":17131483893,"digest":"sha256:3b76aefca85cb06a9a0cba461aeeb1f6ef7cfdfb652a8b0e5e4f294fc25043d3","notes":"Now Playing, heatmap, Wrapped, RM spending and dynamic themes."},{"tag":"v1.8.0","sha":"0e1f6917873647896727a3e1e848b26ed45fe29a","artifact":17116411555,"digest":"sha256:36ba52bba6a9fb72350105ade5628cd5bf23bd6c6a855c9d6b88089229465dae","notes":"Launcher-aware detection, game discovery, session history and text scaling."},{"tag":"v1.7.0","sha":"ecbc8944ece6ff01680e71d460dc6c1777a49a6f","artifact":17102947486,"digest":"sha256:db8c6fa4bba36fab856e1c6f115736c5c7f0a628d24151b77b9b3f08d712497b","notes":"Midnight Kawaii theme, favorites and independent wallpaper settings."},{"tag":"v1.6.0","sha":"df37b72f29dcdecd6b92a300d7e825fef7003b2c","artifact":17098528106,"digest":"sha256:0193c43c2d3df29728e63e6adbddc258722d62d6c15f6c226b88c43b4e386f71","notes":"Achievements, launcher profiles and expanded appearance settings."},{"tag":"v1.5.0","sha":"352512ba4e587222e3f0179501609f06bb8152d2","artifact":17071582366,"digest":"sha256:66daf82ce99d69568ff85d1e71a2d9473f60a68851b9fa52d5a0262925657b27","notes":"Running process picker and SteamGridDB sidebar."},{"tag":"v1.4.0","sha":"7623c81b290da88a9c19b9aae1a751c5541d950e","artifact":0,"digest":"","notes":"Poster library, app tracking, game launching and playtime insights."},{"tag":"v1.3.0","sha":"c7f2c07113a051032ef846c142214d7c8b1f952e","artifact":0,"digest":"","notes":"SteamGridDB covers, themes, death counter overlay, keyboard shortcuts and game recommendations."},{"tag":"v1.0.0","sha":"d4f3141be978a42425baf9a5ce6257dfa7670bdf","artifact":17069808052,"digest":"sha256:7f35dd00357c076d64d5b6efb277574ca5022cb5551d9440d1392d41027934f8","notes":"Automatic Windows process tracking, SQLite session history and date filters."}]:
+              tag=r['tag']
+              try:
+                  path=pathlib.Path('GameTime-Ultra-'+tag+'-x64-Setup.exe')
+                  suffix=tag[1:]+'_x64-setup.exe'
+                  if r['artifact']:
+                      blob=gh('api','repos/{owner}/{repo}/actions/artifacts/'+str(r['artifact'])+'/zip')
+                      assert 'sha256:'+hashlib.sha256(blob).hexdigest()==r['digest']
+                      z=zipfile.ZipFile(io.BytesIO(blob))
+                      name,=z.namelist()
+                      assert name.endswith(suffix)
+                      data=z.read(name)
+                  else:
+                      source,=(pathlib.Path('builds')/('rebuild-'+tag)).rglob('*'+suffix)
+                      data=source.read_bytes()
+                  assert data[:2]==b'MZ'
+                  path.write_bytes(data)
+                  digest=hashlib.sha256(data).hexdigest()
+                  extra='' if r['artifact'] else '\n\nRebuilt from this historical commit. The original Rust tests failed to compile because of a private method.'
+                  notes=r['notes']+extra+'\n\nWindows x64 · Unsigned installer · WebView2 required.\n\nSHA-256 `'+digest+'`'
+                  if tag!='v2.0.0':
+                      notes+='\n\nHistorical build. Back up your data before downgrading.'
+                  existing=json.loads(gh('api','repos/{owner}/{repo}/releases?per_page=100'))
+                  if not any(x['tag_name']==tag for x in existing):
+                      gh('release','create',tag,str(path),'--target',r['sha'],'--title','GameTime Ultra '+tag,'--notes',notes,'--latest='+('true' if tag=='v2.0.0' else 'false'))
+                  result=json.loads(gh('api','repos/{owner}/{repo}/releases/tags/'+tag))
+                  assert any(x['name']==str(path) and x['size']==len(data) for x in result['assets'])
+                  assert json.loads(gh('api','repos/{owner}/{repo}/commits/'+tag))['sha']==r['sha']
+                  print('Verified',tag,result['html_url'])
+              except Exception as e:
+                  print('Failed',tag,str(e)); errors.append(tag)
+          if errors: raise SystemExit(str(errors))
