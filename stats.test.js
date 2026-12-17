@@ -381,3 +381,65 @@ test("dynamic theme follows newest live game regardless of sorting", () => {
     undefined,
   );
 });
+
+import {
+  identity,
+  memories,
+  stateOf,
+  restoreStorage,
+} from "./profile-model.js";
+test("profile respects archive, finished titles, genre and excludes apps", () => {
+  const games = [
+    {
+      title: "A",
+      genre: "RPG",
+      archived: true,
+      sessions: [[0, 3600]],
+      done: true,
+    },
+    { title: "B", app: true, sessions: [[0, 10000]] },
+  ];
+  const p = identity(games);
+  assert.equal(p.xp, 160);
+  assert.equal(p.finished, 1);
+  assert.deepEqual(p.genres, [["RPG", 1]]);
+  assert.equal(stateOf(games[0]), "Completed");
+  assert.equal(stateOf({ sessions: [] }), "Backlog");
+});
+test("memories show first sessions, records and reached anniversaries", () => {
+  const a = +new Date(2024, 3, 8, 12) / 1000;
+  const game = {
+    sessions: [
+      [a + 86400, a + 86500],
+      [a, a + 20],
+    ],
+  };
+  const m = memories([game], +new Date(2026, 3, 9) / 1000);
+  assert.deepEqual(
+    m.map((x) => x.kind),
+    ["2 year anniversary", "Longest session", "First session"],
+  );
+  assert.equal(m[1].seconds, 100);
+});
+test("backup rollback protects spending if restoring settings fails", () => {
+  class Store {
+    getItem(k) {
+      return this[k];
+    }
+    setItem(k, v) {
+      if (v === "too large") throw Error();
+      this[k] = v;
+    }
+    clear() {
+      for (const k of Object.keys(this)) delete this[k];
+    }
+  }
+  const s = new Store();
+  s["purchases.v1"] = "[1]";
+  assert.throws(() => restoreStorage(s, { art: "too large" }));
+  assert.equal(s["purchases.v1"], "[1]");
+  const undo = restoreStorage(s, { "purchases.v1": "[2]" });
+  assert.equal(s["purchases.v1"], "[2]");
+  undo();
+  assert.equal(s["purchases.v1"], "[1]");
+});

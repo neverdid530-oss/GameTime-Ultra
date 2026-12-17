@@ -1,10 +1,19 @@
-# GameTime Ultra • v1.9.0
+# GameTime Ultra • v2.0.0
 
 Windows x64 playtime tracker built with React, Tauri 2, Rust and bundled SQLite.
 
 ## Install or upgrade
 
-Close GameTime, back up `%APPDATA%\app.gametime.ultra\playtime.sqlite3` and run the x64 setup EXE. The unsigned installer targets Windows 10/11 with WebView2. Version 1.9 reuses the existing database, preferences and artwork. Leave GameTime open or minimized while playing. Closing the main window stops tracking.
+Close GameTime, back up `%APPDATA%\app.gametime.ultra\playtime.sqlite3` and run the x64 setup EXE. The unsigned installer targets Windows 10/11 with WebView2. Version 2.0 reuses the existing database, preferences and artwork. Leave GameTime open or minimized while playing. Closing stops tracking unless Close to system tray is enabled. Use the tray menu to quit before installing.
+
+## New in v2.0
+
+- **Tracking** checks foreground changes with a Windows event hook and keeps a four-second fallback. Discovery looks up to six ancestors deep and remembers recently seen launcher descendants for up to a minute. A direct or indirect launcher match alone goes to review. Confirmation of a foreground candidate triggers a faster rescan. Windows may still hide protected executables. Use Games → ••• → Set tracking process if needed. SQLite commits each tracking sample. After a crash, the last checkpoint survives and a running game gets a new session.
+- **Player hub → Profile** tracks 10 XP per hour, 50 per distinct game played and 100 per completed game, calculated from local records. Ranks advance every five levels. Gaming DNA uses the most frequent six-hour session start window in local time and time by genre. Edit profile to rename your player or hide widgets.
+- **Passport** includes archived titles. Edit a game to set a status, rating, personal notes, genre or target hours. Purchases give cost per hour beside the rating. **Memories** shows first sessions, longest sessions and anniversaries. Wrapped → Play recap cycles through the top five.
+- **Desktop** offers close to tray, CPU and memory sampling for the native process, controller navigation and a draggable companion. Resource saving reduces most dashboard polling while a game is active. F11 toggles fullscreen. Gamepad navigation targets focusable controls and some dialogs still need a mouse or keyboard. The cat is optional and runs in a window created on demand.
+- **Appearance** adds interface fonts, panel opacity and motion. Dynamic themes sample locally uploaded cover colors and use a title palette for remote or missing covers. System reduced-motion settings take precedence.
+- **Backups** saves a daily snapshot while open and supports manual snapshots. Keep the latest ten under `%APPDATA%\app.gametime.ultra\backups`. Each folder has a SQLite database and WebView settings file containing purchases, profiles, local artwork and preferences. These are private and unencrypted. Remote artwork stays linked. Export copies a snapshot folder elsewhere. To bring an export back, copy the folder to the backups directory under its original 13-digit numeric name without the GameTime- prefix. Use only your own trusted snapshots. Pause tracking, choose Restore and confirm. A recovery copy is made before replacement. A snapshot chosen for recovery may be kept beyond the usual ten. Windows startup registration is separate.
 
 ## New in v1.9
 
@@ -62,7 +71,7 @@ Choose **Appearance → Theme → Midnight Kawaii** for a violet sky, a sleeping
 
 The six starter entries are detection rules, not an inventory of installed games. Five match executable names. Wuthering Waves matches Client-Win64-Shipping.exe in a path containing Wuthering Waves (spaces optional). Rebind if the executable or install folder differs. Full paths require a path match. Filename-only rules match by name. Windows may restrict paths for protected processes. No game injection or memory inspection.
 
-The process scan runs every four seconds. For discovery it inspects the foreground executable's local path, launcher parent and common game markers, including store folders, Unreal shipping filenames, Unity data and Godot packages. Recognized launchers and common helpers are excluded from new suggestions. Detection is heuristic. Store folders can contain tools, and some unusual or protected games provide too few clues. Check **Discovered** and move or archive unwanted entries. Use **Processes** for a missed game.
+The fallback process scan runs every four seconds. For discovery it inspects the foreground executable's local path, launcher parent and common game markers, including store folders, Unreal shipping filenames, Unity data and Godot packages. Recognized launchers and common helpers are excluded from new suggestions. Detection is heuristic. Store folders can contain tools, and some unusual or protected games provide too few clues. Check **Discovered** and move or archive unwanted entries. Use **Processes** for a missed game.
 
 Discovery keeps local paths, proposed titles, detection states and pending intervals in SQLite. Pausing ends active sessions and pending intervals. Once a game is recognized, it no longer needs to stay in front. It counts background and idle time while the process runs. Concurrent games contribute separately. Very short sessions may be missed. Sessions end at the last positive sample. Gaps exceeding 15 seconds split sessions to avoid counting sleep. A crash preserves the last checkpoint. Back up %APPDATA%/app.gametime.ultra/playtime.sqlite3 while closed before upgrades. The database includes custom paths. Keep it private.
 

@@ -98,7 +98,7 @@ const groups = [
   [
     "Appearance",
     Palette,
-    "theme dynamic light dark dusk midnight kawaii pink wallpaper background font text color menu content size poster quality dimming",
+    "theme transparency motion dynamic light dark dusk midnight kawaii pink wallpaper background font text color menu content size poster quality dimming",
   ],
   ["Shortcuts", Keyboard, "hotkeys keyboard counter overlay search"],
   ["Archive", Archive, "library restore hidden games"],
@@ -235,6 +235,16 @@ export function Preferences({
               <>
                 <Startup />
                 <Row
+                  name="Close to system tray"
+                  desc="Keep tracking after closing the main window. Right-click the tray icon to quit."
+                >
+                  <Toggle
+                    name="Close to system tray"
+                    value={!!s.tray}
+                    set={set("tray")}
+                  />
+                </Row>
+                <Row
                   name="Start page"
                   desc="Where to begin each time you open GameTime."
                 >
@@ -341,6 +351,41 @@ export function Preferences({
                       </button>
                     ))}
                   </div>
+                </Row>
+                <Row
+                  name="Interface font"
+                  desc="Choose the typeface for menus and content."
+                >
+                  {dropdown("font", "Interface font", [
+                    "Theme default",
+                    "Nunito",
+                    "Inter",
+                    "Space",
+                    "Segoe UI",
+                  ])}
+                </Row>
+                <Row
+                  name="Panel opacity"
+                  desc="Let your wallpaper show through."
+                >
+                  <label className="sizeSlider">
+                    <input
+                      type="range"
+                      min="60"
+                      max="100"
+                      step="5"
+                      aria-label="Panel opacity"
+                      value={s.glass}
+                      onChange={(e) => change("glass", Number(e.target.value))}
+                    />
+                    <output>{s.glass}%</output>
+                  </label>
+                </Row>
+                <Row
+                  name="Motion"
+                  desc="Animate backgrounds and transitions. Resource saving suspends them during games."
+                >
+                  <Toggle name="Motion" value={s.motion} set={set("motion")} />
                 </Row>
                 <Row
                   name="Dynamic themes"
@@ -541,11 +586,11 @@ export function Preferences({
                   name="GameTime Ultra"
                   desc="Windows desktop · Tauri, React and SQLite"
                 >
-                  <b>v1.9.0</b>
+                  <b>v2.0.0</b>
                 </Row>
                 <Row
                   name="Database backup"
-                  desc="Close GameTime before copying the database."
+                  desc="Use Player hub → Backups. For a database-only copy, quit GameTime first."
                 >
                   <code>%APPDATA%\app.gametime.ultra\playtime.sqlite3</code>
                 </Row>

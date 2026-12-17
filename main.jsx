@@ -39,7 +39,11 @@ import { Radio, CalendarDays, Wallet, Sparkles } from "lucide-react";
 import { Companion } from "./Companion";
 import { gameAccent, runningGame } from "./companion-model";
 import "./companion.css";
+import { PlayerHub, Pet, useDesktop, useCoverTone } from "./Profile";
+import { Contact } from "lucide-react";
+import "./profile.css";
 const sections = [
+  ["Player hub", Contact],
   ["Now Playing", Radio],
   ["Overview", LayoutDashboard],
   ["Games", Gamepad2],
@@ -60,6 +64,10 @@ const sections = [
 ];
 const defaults = {
   home: "Games",
+  font: "Theme default",
+  motion: true,
+  eco: true,
+  glass: 95,
   theme: themeDefaults(localStorage),
   text: 100,
   menu: 100,
@@ -128,6 +136,7 @@ function App() {
     alert(String(m));
     timer.current = setTimeout(() => alert(""), 4500);
   };
+  useDesktop(settings, toast);
   async function load() {
     const id = ++seq.current;
     try {
@@ -149,11 +158,15 @@ function App() {
     document.querySelector(".workspace")?.scrollTo(0, 0);
   }
   useEffect(() => {
-    load();
     const reloadVisible = () => {
       if (!document.hidden) load();
     };
-    const poll = setInterval(reloadVisible, 4000);
+    const poll = setInterval(
+      reloadVisible,
+      settings.eco && items.some((g) => g.live) && page !== "Now Playing"
+        ? 8000
+        : 4000,
+    );
     document.addEventListener("visibilitychange", reloadVisible);
     const drops = setInterval(async () => {
       if (
@@ -182,8 +195,12 @@ function App() {
       document.removeEventListener("visibilitychange", reloadVisible);
       clearInterval(drops);
       document.removeEventListener("keydown", key);
-      clearTimeout(timer.current);
+
     };
+  }, [settings.eco, items.some((g) => g.live), page === "Now Playing"]);
+  useEffect(() => {
+    load();
+    return () => clearTimeout(timer.current);
   }, []);
   async function save(data) {
     if (data.trackingOnly) {
@@ -283,8 +300,11 @@ function App() {
   const isApp = page === "Apps",
     analytics = ["Insights", "Overview"].includes(page);
   const activeGame = runningGame(games);
+  const tone = useCoverTone(activeGame, settings.dynamic);
   const accent =
-    settings.dynamic && activeGame ? gameAccent(activeGame.title) : baseAccent;
+    settings.dynamic && activeGame
+      ? tone || gameAccent(activeGame.title)
+      : baseAccent;
   const channels = accent
     .slice(1)
     .match(/../g)
@@ -299,9 +319,14 @@ function App() {
   return (
     <main
       data-theme={settings.theme}
+      data-type={settings.font !== "Theme default"}
+      data-motion={settings.motion && !(settings.eco && activeGame)}
+      data-glass={settings.glass !== 95}
       data-large={settings.text >= 135}
       data-photo={!!background}
       style={{
+        "--customFont": settings.font,
+        "--glass": settings.glass + "%",
         "--text": settings.text / 100,
         "--menu": settings.menu / 100,
         "--scale": settings.content / 100,
@@ -333,7 +358,7 @@ function App() {
           <div>
             GameTime
             <small>
-              ULTRA <span>v1.9</span>
+              ULTRA <span>v2.0</span>
             </small>
           </div>
         </div>
@@ -475,6 +500,18 @@ function App() {
               go={go}
             />
           )}
+          {page === "Player hub" && (
+            <PlayerHub
+              games={list.filter((g) => !g.app)}
+              now={to}
+              s={settings}
+              change={change}
+              controls={controls}
+              refresh={() => bump((v) => v + 1)}
+              go={go}
+              paused={paused}
+            />
+          )}
           {page === "History" && <HistoryView library={visible} now={to} />}
           {["Insights", "Overview"].includes(page) && (
             <Insights
@@ -522,7 +559,8 @@ function App() {
   );
 }
 const overlay = getCurrentWindow().label === "overlay";
-if (overlay) document.body.style.background = "transparent";
+const pet = getCurrentWindow().label === "pet";
+if (overlay || pet) document.body.style.background = "transparent";
 createRoot(document.getElementById("root")).render(
-  overlay ? <Counter overlay /> : <App />,
+  pet ? <Pet /> : overlay ? <Counter overlay /> : <App />,
 );

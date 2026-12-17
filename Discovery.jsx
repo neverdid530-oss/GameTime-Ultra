@@ -95,7 +95,7 @@ export function Discovery({ controls, games, paused }) {
                 ? "Tracking paused"
                 : data?.mode === "off"
                   ? "Discovery off"
-                  : "On this PC · checks every 4 seconds"}
+                  : "On this PC · checks on focus and every 4 seconds"}
             </small>
           </div>
           <div className="spacer" />

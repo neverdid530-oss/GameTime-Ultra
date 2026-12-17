@@ -158,11 +158,30 @@ impl Index {
 pub(crate) struct Scanner {
     // Cache both positive and negative file evidence for the currently focused process.
     last: Option<(u32,u64,String,Option<Candidate>)>,
+    // Keep short-lived launcher/bridge ancestry across process exits.
+    ancestry: HashMap<u32,(u64,u64)>,
 }
 impl Scanner {
     pub(crate) fn sample(&mut self, sys:&System, discover:bool) -> Index {
         let mut index = Index::default();
         let foreground = if discover {foreground_pid()} else {0};
+        let now=SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
+        self.ancestry.retain(|_,(_,seen)|now.saturating_sub(*seen)<60);
+        if discover {
+            for (pid,p) in sys.processes(){
+                if is_launcher(&p.name().to_string_lossy()) {
+                    self.ancestry.insert(pid.as_u32(),(p.start_time(),now));
+                }
+            }
+            for (pid,p) in sys.processes(){
+                let Some(parent)=p.parent() else {continue};
+                if let Some((start,seen))=self.ancestry.get(&parent.as_u32()).copied(){
+                    if start<=p.start_time() && p.start_time()<=seen+5 && sys.process(parent).is_none_or(|a|a.start_time()==start) {
+                        self.ancestry.insert(pid.as_u32(),(p.start_time(),now));
+                    }
+                }
+            }
+        } else {self.ancestry.clear()}
         for (pid,process) in sys.processes() {
             let name=process.name().to_string_lossy();
             let path=process.exe().and_then(Path::to_str);
@@ -173,8 +192,21 @@ impl Scanner {
                 if let Some(p) = path {
                     let start=process.start_time();
                     if !self.last.as_ref().is_some_and(|v|v.0==foreground && v.1==start && v.2==p) {
-                        let launched=process.parent().and_then(|id|sys.process(id))
-                            .is_some_and(|parent| parent.start_time()<=start && is_launcher(&parent.name().to_string_lossy()));
+                        let mut current=process;
+                        let mut launched=false;
+                        for _ in 0..6 {
+                            let Some(id)=current.parent() else {break};
+                            let parent=sys.process(id);
+                            if let Some((born,seen))=self.ancestry.get(&id.as_u32()){
+                                if *born<=current.start_time() && current.start_time()<=seen+5 && parent.is_none_or(|a|a.start_time()==*born) {
+                                    launched=true;
+                                    break
+                                }
+                            }
+                            let Some(next)=parent else {break};
+                            if next.start_time()>current.start_time(){break}
+                            current=next;
+                        }
                         self.last=Some((foreground,start,p.to_string(),inspect(p,launched)));
                     }
                     index.focus=self.last.as_ref().and_then(|v|v.3.clone());
@@ -216,6 +248,7 @@ impl Discovery {
             self.probe = None;
         }
     }
+    pub fn confirming(&self)->bool{self.probe.is_some()}
     pub fn reset(&mut self) {
         self.probe=None;
         self.reviewing.clear();
@@ -328,6 +361,10 @@ impl Tracker {
             if let Some(c)=index.focus.as_ref().filter(|c|!known && !self.discovery.reviewing.contains_key(&c.key)) {
                 // A splash screen or a brief focus change never creates a library entry.
                 if let Some((_,start))=previous.filter(|(key,_)|key==&c.key && continuous) {
+                    if now-start<1 {
+                        self.discovery.probe=Some((c.key.clone(),start));
+                        return self.tick(now,running)
+                    }
                     let existing:Option<String>=self.db.query_row("SELECT state FROM found_games WHERE key=?",
                         [&c.key],|r|r.get(0)).optional().map_err(err)?;
                     if existing.is_none() || existing.as_deref()==Some("review") {

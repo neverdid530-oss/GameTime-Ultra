@@ -42,7 +42,13 @@ export function Art({ game: g }) {
   return (
     <span className="art" aria-hidden="true">
       {g.cover && g.cover !== bad ? (
-        <img src={g.cover} alt="" onError={() => error(g.cover)} />
+        <img
+          loading="lazy"
+          decoding="async"
+          src={g.cover}
+          alt=""
+          onError={() => error(g.cover)}
+        />
       ) : index >= 0 ? (
         <span
           className="tile"

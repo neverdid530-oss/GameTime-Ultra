@@ -55,6 +55,7 @@ export function Counter({ games, overlay = false, showControls }) {
     };
     window.addEventListener("storage", sync);
     const id = setInterval(() => {
+      if (document.hidden || (!overlay && !showControls)) return;
       update();
       if (!overlay) hud("status");
     }, 750);
@@ -62,7 +63,7 @@ export function Counter({ games, overlay = false, showControls }) {
       clearInterval(id);
       window.removeEventListener("storage", sync);
     };
-  }, []);
+  }, [overlay, showControls]);
   useEffect(() => {
     if (!overlay && pin && !games.some((g) => g.title === pin)) {
       select("");
@@ -201,7 +202,19 @@ export function Details({ game, close, api, setApi }) {
           try {
             localStorage.setItem(
               "game:" + game.title,
-              JSON.stringify({ goal: Number(goal), cover, done }),
+              JSON.stringify({
+                ...JSON.parse(
+                  localStorage.getItem("game:" + game.title) || "{}",
+                ),
+                goal: Number(goal),
+                cover,
+                done,
+                shelf: done
+                  ? "Completed"
+                  : game.shelf === "Completed"
+                    ? "Playing"
+                    : game.shelf,
+              }),
             );
             close();
           } catch (e) {

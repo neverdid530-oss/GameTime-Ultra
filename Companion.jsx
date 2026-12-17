@@ -243,6 +243,18 @@ function Wrapped({ data, label, controls }) {
   const [saving, set] = useState(false);
   const rows = data.rank.slice(0, 5);
   const masked = hidden();
+  const [slide, show] = useState(-1);
+  useEffect(() => {
+    show(-1);
+  }, [label]);
+  useEffect(() => {
+    if (slide < 0) return;
+    const timer = setTimeout(
+      () => show(slide >= rows.length - 1 ? -1 : slide + 1),
+      3500,
+    );
+    return () => clearTimeout(timer);
+  }, [slide, rows.length]);
   useEffect(() => {
     const c = canvas.current.getContext("2d");
     const grad = c.createLinearGradient(0, 0, 1200, 800);
@@ -312,6 +324,11 @@ function Wrapped({ data, label, controls }) {
     <section className="panel cpRecap">
       <div className="line wrap">
         <h2>{label} highlights</h2>
+        {!!rows.length && (
+          <button onClick={() => show(slide < 0 ? 0 : -1)}>
+            {slide < 0 ? "Play recap" : "Stop recap"}
+          </button>
+        )}
         <div className="spacer" />
         <button
           className="primary"
@@ -330,7 +347,25 @@ function Wrapped({ data, label, controls }) {
           paths.
         </p>
       )}
+      {rows[slide] && (
+        <div className="cpHero panel" key={slide}>
+          <div className="cpBack">
+            <Art game={rows[slide].game} />
+          </div>
+          <Art game={rows[slide].game} />
+          <div>
+            <small className="cpTag">
+              {label} · #{slide + 1}
+            </small>
+            <h2>{rows[slide].game.title}</h2>
+            <p>
+              {playtime(rows[slide].time)} · {rows[slide].count} sessions
+            </p>
+          </div>
+        </div>
+      )}
       <canvas
+        style={{ display: rows[slide] ? "none" : "block" }}
         ref={canvas}
         width="1200"
         height="800"

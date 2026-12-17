@@ -1,0 +1,307 @@
+.vHub {
+  overflow-wrap: anywhere;
+}
+.vHub h2,
+.vHub h3 {
+  margin: 0;
+  letter-spacing: -0.025em;
+}
+.vHub h2 svg,
+.vHub .cpRow svg {
+  color: var(--bright);
+  vertical-align: middle;
+}
+.vTabs button {
+  border-radius: 30px;
+  background: var(--well);
+  border: 1px solid var(--line);
+  padding: 0.7em 1.1em;
+}
+.vTabs button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--ink);
+}
+.vHero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 2em;
+  background: linear-gradient(120deg, #18142e, #593378);
+  color: #fff;
+  padding: 2em;
+  flex-wrap: wrap;
+}
+.vHero .cpBack {
+  opacity: 0.72;
+}
+.vHero .cpBack .art {
+  animation: drift20 24s ease-in-out infinite alternate;
+}
+.vHero .vName {
+  flex: 1;
+  min-width: min(100%, 240px);
+  max-width: 680px;
+}
+.vHero .vName small {
+  font-size: 0.95em;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #f0dafa;
+  font-weight: bold;
+}
+.vHero h2 {
+  font-size: clamp(2em, 4vw, 4em);
+  color: white;
+}
+.vHero button {
+  align-self: flex-start;
+  margin-left: auto;
+  border: 1px solid #ffffff44;
+  background: #271a36a8;
+  color: white;
+}
+.vEmblem {
+  position: relative;
+  background: linear-gradient(145deg, #fff3, #fff1);
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  width: 9em;
+  height: 9em;
+  display: grid;
+  place-items: center;
+}
+.vEmblem .kitty {
+  width: 88%;
+}
+.vEmblem b {
+  position: absolute;
+  bottom: -0.6em;
+  letter-spacing: 0.08em;
+  background: var(--accent);
+  color: var(--ink);
+  padding: 5px 12px;
+  border-radius: 20px;
+}
+.vHub progress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 0.6em;
+  margin: 0.8em 0;
+  border: 0;
+}
+.vHub progress::-webkit-progress-bar {
+  background: var(--line);
+  border-radius: 20px;
+}
+.vHub progress::-webkit-progress-value {
+  background: linear-gradient(
+    90deg,
+    var(--accent),
+    color-mix(in srgb, var(--accent), #ad8cff 65%)
+  );
+  border-radius: 20px;
+}
+.vCols {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(345px * var(--text))), 1fr)
+  );
+  gap: 16px;
+}
+.vCols > section,
+.vCols > .vGame {
+  min-width: 0;
+  margin: 0;
+}
+.vCols > section > button {
+  color: var(--bright);
+  margin-top: 10px;
+}
+.vSwitch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-block: 14px;
+  cursor: pointer;
+}
+.vSwitch input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.vGame.panel {
+  white-space: normal;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  justify-content: start;
+  gap: 1em;
+  padding: 1.25em;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--copy);
+}
+.vGame .art {
+  width: 5.5em;
+}
+.vGame > div,
+.passport .line > div {
+  flex: 1;
+  min-width: 0;
+}
+.vGame p {
+  margin: 0.25em 0;
+}
+.vGame.panel:hover {
+  border-color: var(--bright);
+}
+.passport {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.passport .art {
+  width: 8em;
+}
+.passport textarea {
+  background: var(--well);
+  color: var(--copy);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 1em;
+  display: block;
+  width: 100%;
+  font: inherit;
+  min-height: 7em;
+}
+.passport button {
+  justify-self: start;
+}
+.catCard .kitty {
+  width: 124px;
+}
+.catCard .line {
+  margin-top: 1em;
+}
+.kitty {
+  animation: bob20 3s ease-in-out infinite;
+  filter: drop-shadow(0 5px 5px #1d0a3722);
+}
+.blink {
+  transform-origin: 70px 69px;
+  animation: blink20 6s infinite;
+}
+.floatingCat {
+  text-align: center;
+  position: relative;
+  padding-top: 6px;
+  user-select: none;
+}
+.floatingCat .kitty {
+  width: 132px;
+  cursor: move;
+}
+.floatingCat button {
+  display: inline-flex;
+  padding: 4px 10px;
+  background: #291840;
+  color: #fff;
+  font:
+    600 12px Nunito,
+    sans-serif;
+  border-radius: 30px;
+}
+.floatingCat button:first-child {
+  position: absolute;
+  z-index: 4;
+  right: 2px;
+  top: 0;
+}
+@keyframes bob20 {
+  50% {
+    transform: translateY(4px) rotate(3deg);
+  }
+}
+@keyframes blink20 {
+  0%,
+  92%,
+  97%,
+  100% {
+    transform: scaleY(1);
+  }
+  94% {
+    transform: scaleY(0.06);
+  }
+}
+@keyframes drift20 {
+  from {
+    transform: translateY(-52%) scale(1.02);
+  }
+  to {
+    transform: translateY(-47%) scale(1.12);
+  }
+}
+@keyframes enter20 {
+  from {
+    opacity: 0.3;
+    transform: translateY(8px);
+  }
+}
+main[data-motion="true"] .content > .companion {
+  animation: enter20 0.35s ease-out;
+}
+main[data-motion="true"] .wall {
+  animation: pan20 35s ease-in-out infinite alternate;
+}
+@keyframes pan20 {
+  to {
+    transform: scale(1.09);
+  }
+}
+main[data-motion="false"] :is(.kitty, .blink, .vHero .cpBack .art) {
+  animation: none;
+}
+main[data-type="true"]
+  :is(
+    .content,
+    .railNav,
+    .content h1,
+    .content h2,
+    .content h3,
+    .content button,
+    .railNav button
+  ) {
+  font-family: var(--customFont), sans-serif;
+}
+main :focus-visible {
+  outline: 2px solid var(--bright);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kitty,
+  .blink,
+  main[data-motion="true"] .wall,
+  main[data-motion="true"] .content > .companion,
+  .vHero .cpBack .art {
+    animation: none;
+  }
+}
+main[data-glass="true"] .panel:not(.cpHero, .vHero) {
+  background: color-mix(in srgb, var(--surface) var(--glass), transparent);
+  backdrop-filter: blur(9px);
+}
+main[data-motion="true"] .cpRecap .cpHero {
+  animation: enter20 0.55s ease-out;
+}
+main[data-motion="true"] .cpRecap .cpBack .art {
+  animation: drift20 7s ease-in-out infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  main[data-motion="true"] .cpRecap :is(.cpHero, .cpBack .art) {
+    animation: none;
+  }
+}

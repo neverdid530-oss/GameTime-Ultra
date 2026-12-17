@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod detection;
+mod desktop;
+mod vault;
 mod features;
 mod launchers;
 mod library;
@@ -289,7 +291,10 @@ fn main() {
             }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" {
-                    window.app_handle().exit(0)
+                    if desktop::stays() {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    } else { window.app_handle().exit(0) }
                 } else {
                     api.prevent_close();
                     let _ = window.hide();
@@ -297,6 +302,7 @@ fn main() {
             }
         })
         .setup(|app| {
+            let _ = desktop::install(app);
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
             app.manage(Mutex::new(
@@ -307,6 +313,7 @@ fn main() {
             std::thread::spawn(move || {
                 let mut sys = System::new();
                 let mut scanner=detection::Scanner::default();
+                desktop::listen();
                 loop {
                     sys.refresh_processes_specifics(
                         ProcessesToUpdate::All,
@@ -323,16 +330,21 @@ fn main() {
                         .duration_since(UNIX_EPOCH)
                         .unwrap_or_default()
                         .as_secs() as i64;
-                    {
+                    let quick={
                         let mut t=state.lock().unwrap();
                         t.error=t.scan(now,&index).err();
-                    }
-                    std::thread::sleep(Duration::from_secs(4))
+                        t.discovery.confirming()
+                    };
+                    std::thread::sleep(Duration::from_millis(450));
+                    std::thread::park_timeout(Duration::from_millis(if quick {1050} else {3550}));
                 }
             });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            desktop::desktop,
+            desktop::diagnostics,
+            vault::vault,
             save_recap,
             dashboard,
             discovery_report,
