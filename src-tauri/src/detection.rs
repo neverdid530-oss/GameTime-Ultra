@@ -109,7 +109,13 @@ fn inspect(raw: &str, launched:bool) -> Option<Candidate> {
     } else { None };
     let vendor = dirs.iter().skip(1).find(|d| matches!(d.to_ascii_lowercase().as_str(),
         "kuro games"|"kurogames"|"hoyoplay"|"hoyoverse"|"mihoyo"|"battle.net"|"rockstar games"|"ubisoft"));
-    let title = if key.replace(' ', "").contains("wutheringwaves") && lower=="client-win64-shipping.exe" {
+    let title = if lower=="genshinimpact.exe" || lower=="yuanshen.exe" {
+        "Genshin Impact"
+    } else if lower=="starrail.exe" {
+        "Honkai Star Rail"
+    } else if lower=="zenlesszonezero.exe" {
+        "Zenless Zone Zero"
+    } else if key.replace(' ', "").contains("wutheringwaves") && lower=="client-win64-shipping.exe" {
         "Wuthering Waves"
     } else if let Some(f) = folder {
         f
@@ -145,6 +151,9 @@ pub(crate) struct Index {
 impl Index {
     fn insert(&mut self, exe:&str, path:Option<&str>) {
         self.names.insert(exe.to_ascii_lowercase());
+        if exe.eq_ignore_ascii_case("yuanshen.exe") {
+            self.names.insert("genshinimpact.exe".into());
+        }
         if let Some(p) = path {
             let key = windows_path(p);
             if exe.eq_ignore_ascii_case("Client-Win64-Shipping.exe") && key.replace(' ',"").contains("wutheringwaves") {
@@ -299,6 +308,7 @@ impl Rule {
         index.names.contains(&exe)
     }
     fn owns(&self,exe:&str,path:Option<&str>)->bool{
+        if !self.app && !self.explicit && is_launcher(&self.exe) && exe.eq_ignore_ascii_case("yuanshen.exe") && title_alias(&self.title)==Some("genshinimpact.exe"){return true}
         if !self.exe.eq_ignore_ascii_case(exe) {
             if !self.app && !self.explicit && is_launcher(&self.exe) && title_alias(&self.title).is_some_and(|v|v.eq_ignore_ascii_case(exe)){
                 return !exe.eq_ignore_ascii_case("client-win64-shipping.exe") ||
@@ -341,10 +351,12 @@ impl Tracker {
         let list=rules(&self.db)?;
         let mut running=HashSet::new();
         let mut known=false;
+        let focused=index.focus.as_ref().map(|c|folded(&c.name));
         for rule in &list {
             let matches=rule.matches(index);
             if matches && !rule.archived { running.insert(rule.title.clone()); }
             if let Some(c)=&index.focus {
+                known |= matches && !rule.explicit && !rule.app && is_launcher(&rule.exe) && focused.as_deref()==Some(folded(&rule.title).as_str());
                 known |= rule.owns(&c.exe,Some(&c.path));
             }
         }
@@ -589,6 +601,13 @@ mod tests {
         }
         let game=snapshot(&t).unwrap().into_iter().find(|g|g.title=="Elden Ring").unwrap();
         assert_eq!(game.sessions,[(10,14)]);
+    }
+    #[test]
+    fn regional_launcher_child_tracks_once(){
+        let mut t=tracker();
+        t.db.execute("UPDATE games SET exe='HoYoPlay.exe' WHERE title='Genshin Impact'",[]).unwrap();
+        for n in [1,5,9] {t.scan(n,&scene(&[r"D:\Games\YuanShen.exe"])).unwrap();}
+        assert_eq!(snapshot(&t).unwrap().into_iter().find(|g|g.title=="Genshin Impact").unwrap().sessions,[(1,9)]);
     }
     #[test]
     fn launcher_alias_stops_when_only_the_launcher_remains(){

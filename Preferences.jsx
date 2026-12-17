@@ -329,7 +329,7 @@ export function Preferences({
                       ["Dark", Moon],
                       ["Light", Sun],
                       ["Dusk", Stars],
-                      [MIDNIGHT, Heart],
+                      [MIDNIGHT, Heart],["Neko Midnight",Heart],["Neko Cloud",Sun],
                     ].map(([label, I]) => (
                       <button
                         key={label}
@@ -354,14 +354,14 @@ export function Preferences({
                 </Row>
                 <Row
                   name="Interface font"
-                  desc="Choose the typeface for menus and content."
+                  desc="Nunito, Inter and Space are bundled. Other fonts use installed system copies."
                 >
                   {dropdown("font", "Interface font", [
                     "Theme default",
                     "Nunito",
                     "Inter",
                     "Space",
-                    "Segoe UI",
+                    "Segoe UI","Poppins","Manrope","Outfit","Quicksand","JetBrains Mono","Consolas","Georgia",
                   ])}
                 </Row>
                 <Row
@@ -586,7 +586,7 @@ export function Preferences({
                   name="GameTime Ultra"
                   desc="Windows desktop · Tauri, React and SQLite"
                 >
-                  <b>v2.0.0</b>
+                  <b>v3.0.0</b>
                 </Row>
                 <Row
                   name="Database backup"

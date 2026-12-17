@@ -6,11 +6,11 @@ export function themeDefaults(storage) {
   return storage.preferences ? "Dark" : MIDNIGHT;
 }
 export function themePalette(theme) {
-  const midnight = theme === MIDNIGHT;
+  const midnight = theme === MIDNIGHT || theme==="Neko Midnight";
   return {
     midnight,
-    defaultAccent: midnight ? PINK : GOLD,
-    accentKey: midnight ? "midnightAccent" : "accent",
+    defaultAccent: theme==="Neko Cloud"?"#ab85ed":midnight ? PINK : GOLD,
+    accentKey: theme.startsWith("Neko")?theme+"Accent":midnight ? "midnightAccent" : "accent",
     wallpaperKey: midnight ? "midnightWallpaper" : "background",
   };
 }

@@ -361,7 +361,7 @@ fn main() {
             library::pause_tracking,
             library::launch,
             features::keys,
-            features::counter,
+            features::metadata, features::usage, features::reference, features::counter,
             features::hud,
             features::artwork,
             features::lookup

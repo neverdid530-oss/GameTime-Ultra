@@ -1,3 +1,4 @@
+import {Studio} from "./Studio"; import {About} from "./Ultimate";
 import { hidden, coverWidth } from "./display";
 import { Art } from "./library";
 import { resizePhoto } from "./pages";
@@ -28,7 +29,7 @@ export function enrich(g) {
   };
 }
 export function Counter({ games, overlay = false, showControls }) {
-  const [[name, n, warning, live], set] = useState(["", 0]),
+  const [[name, n, warning, live,session=0,total=0], set] = useState(["", 0]),
     [pair, preset] = useState(localStorage.pair || "ctrl"),
     [pin, select] = useState(""),
     [visible, show] = useState(false),
@@ -70,37 +71,12 @@ export function Counter({ games, overlay = false, showControls }) {
       update(0, "");
     }
   }, [games, pin, overlay]);
-  if (overlay)
-    return (
-      <div
-        className="hud"
-        onMouseDown={(e) => {
-          if (e.button === 0) hud("drag");
-        }}
-      >
-        <Skull />
-        <div className="name">
-          <strong>{name || "Waiting for game"}</strong>
-          <sub>
-            {live ? "LIVE" : "DEATHS"} ·{" "}
-            {pair === "off"
-              ? "Manual"
-              : (pair === "alt" ? "Alt" : "Ctrl") + " + Shift + F9 / F10"}
-          </sub>
-        </div>
-        <b>{n}</b>
-        <button
-          onMouseDown={(e) => e.stopPropagation()}
-          onClick={() => hud("hide")}
-        >
-          <X size={16} />
-        </button>
-      </div>
-    );
+ const studio=<Studio {...{overlay,hud,games,name,n,session,total}}/>
+ if(overlay)return studio
   if (!showControls) return null;
   return (
     <div className="flow">
-      <div className="panel">
+      {studio}<div className="panel">
         <h2>Death counter</h2>
         <p>
           Auto selects a single running game. Pick a title to pin the counter
@@ -174,29 +150,18 @@ export function Counter({ games, overlay = false, showControls }) {
     </div>
   );
 }
-export function Details({ game, close, api, setApi }) {
-  const [term, query] = useState(game.title),
+export function Details({ game, close, controls }) {
+  const [tab,choose]=useState(game.app?"Artwork":"General"),[info,setInfo]=useState(game.info),
     [goal, hours] = useState(game.goal || ""),
     [done, finish] = useState(!!game.done),
     [cover, pick] = useState(game.cover || ""),
     [result, set] = useState([]),
     [busy, wait] = useState(false),
     [msg, notify] = useState("");
-  async function search() {
-    wait(true);
-    notify("");
-    try {
-      set(await invoke("artwork", { title: term, key: api }));
-    } catch (e) {
-      notify(String(e));
-    } finally {
-      wait(false);
-    }
-  }
   return (
     <aside>
       <form
-        className="details"
+        className="details ultimateDetails flow"
         onSubmit={(e) => {
           e.preventDefault();
           try {
@@ -206,7 +171,7 @@ export function Details({ game, close, api, setApi }) {
                 ...JSON.parse(
                   localStorage.getItem("game:" + game.title) || "{}",
                 ),
-                goal: Number(goal),
+                info,goal: Number(goal),
                 cover,
                 done,
                 shelf: done
@@ -222,13 +187,10 @@ export function Details({ game, close, api, setApi }) {
           }
         }}
       >
-        <div className="line">
-          <h2>{game.title}</h2>
-          <div className="spacer" />
-          <button type="button" onClick={close}>
-            <X />
-          </button>
-        </div>
+<div className="cinema"><Art game={{...game,cover}}/><article><small>✦ GAME DETAILS</small><h1>{game.title}</h1><button type="button" onClick={close}>Close</button></article></div>
+ <div className="line wrap">{(game.app?["Artwork","Files"]:["General","How long to beat","Screenshots","Files","Counters","Artwork"]).map(k=><button key={k} type="button" aria-pressed={tab===k} onClick={()=>choose(k)}>{k}</button>)}</div>
+ <About {...{game,controls,credentials:controls.credentials,info,setInfo,tab}}/>
+ {tab==="Artwork"&&<>
         <div className="line artEdit">
           <Art game={{ ...game, cover }} />
           <div>
@@ -253,7 +215,10 @@ export function Details({ game, close, api, setApi }) {
             </label>
           </div>
         </div>
-        {!game.app && (
+<button type="button" onClick={()=>controls.grid(game)}>Browse SteamGridDB</button>
+ {cover&&<button type="button" onClick={()=>pick("")}>Remove cover</button>}</>}
+ {tab==="How long to beat"&&goal>0&&!hidden()&&<progress style={{width:'100%'}} value={game.elapsed} max={goal*3600}/>}
+ {tab==="How long to beat" && (
           <>
             <div className="line">
               <h3>HowLongToBeat</h3>
@@ -294,44 +259,6 @@ export function Details({ game, close, api, setApi }) {
               measures time, not story completion.
             </p>
           </>
-        )}
-        <h3>SteamGridDB covers</h3>
-        <input
-          type="password"
-          autoComplete="off"
-          value={api}
-          placeholder="API key · kept in memory until exit"
-          onChange={(e) => setApi(e.target.value)}
-        />
-        <div className="line">
-          <input value={term} onChange={(e) => query(e.target.value)} />
-          <button
-            type="button"
-            disabled={!api.trim() || !term.trim() || busy}
-            onClick={search}
-          >
-            {busy ? "Searching…" : "Search"}
-          </button>
-        </div>
-        {result[0] && <p>{result[0]} · Select a cover</p>}
-        <div className="covers">
-          {[...new Set([game.cover, ...(result[1] || [])])]
-            .filter(Boolean)
-            .map((url) => (
-              <button
-                type="button"
-                key={url}
-                aria-pressed={url === cover}
-                onClick={() => pick(url)}
-              >
-                <img src={url} alt="Grid cover" />
-              </button>
-            ))}
-        </div>
-        {cover && (
-          <button type="button" onClick={() => pick("")}>
-            Remove cover
-          </button>
         )}
         {msg && <p role="alert">{msg}</p>}
         <button className="primary">Save changes</button>

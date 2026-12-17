@@ -32,7 +32,7 @@ pub fn counter(
     state: State<Mutex<Tracker>>,
     pin: Option<String>,
     delta: i32,
-) -> ResultStr<(String, i64, String, bool)> {
+) -> ResultStr<(String, i64, String, bool, i64, i64)> {
     let mut t = state.lock().map_err(err)?;
     if let Some(v) = pin {
         t.warning.clear();
@@ -50,7 +50,10 @@ pub fn counter(
         )
         .map_err(err)?;
     let live = t.detected.contains(&title);
-    Ok((title, n, t.warning.clone(), live))
+    let (session,total):(i64,i64)=t.db.query_row(
+        "SELECT coalesce(max(CASE WHEN id=? THEN stop-start END),0),coalesce(sum(stop-start),0) FROM sessions WHERE title=?",
+        params![t.live.get(&title).copied(),&title],|r|Ok((r.get(0)?,r.get(1)?))).map_err(err)?;
+    Ok((title, n, t.warning.clone(), live,session,total))
 }
 #[tauri::command]
 pub fn keys(app: tauri::AppHandle, pair: String) -> ResultStr<()> {
@@ -84,13 +87,15 @@ pub fn hud(app: tauri::AppHandle, action: String) -> ResultStr<bool> {
     match action.as_str() {
         "show" => w.show().map_err(err)?,
         "hide" => w.hide().map_err(err)?,
+        "pass" => w.set_ignore_cursor_events(true).map_err(err)?,
+        "interactive" => w.set_ignore_cursor_events(false).map_err(err)?,
         "drag" => w.start_dragging().map_err(err)?,
         _ => (),
     }
     w.is_visible().map_err(err)
 }
 #[tauri::command]
-pub async fn artwork(title: String, key: String) -> ResultStr<(String, Vec<String>)> {
+pub async fn artwork(title: String, key: String, page: Option<u32>, kind: Option<String>) -> ResultStr<(String, Vec<String>)> {
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(15))
         .redirect(reqwest::redirect::Policy::none())
@@ -127,7 +132,10 @@ pub async fn artwork(title: String, key: String) -> ResultStr<(String, Vec<Strin
     let id = game["id"]
         .as_u64()
         .ok_or("No matching game. Try another title.")?;
-    let url=format!("https://www.steamgriddb.com/api/v2/grids/game/{id}?dimensions=600x900&types=static&nsfw=false&humor=false").parse().map_err(err)?;
+    let endpoint=match kind.as_deref(){Some("banner")=>"heroes",Some("logo")=>"logos",Some("icon")=>"icons",_=>"grids"};
+    let dimensions=if endpoint=="grids" {"dimensions=600x900&"} else {""};
+    let page=page.unwrap_or(0);
+    let url=format!("https://www.steamgriddb.com/api/v2/{endpoint}/game/{id}?{dimensions}page={page}&types=static&nsfw=false&humor=false").parse().map_err(err)?;
     let grids = get(&client, url, &key).await?;
     let urls: Vec<_> = grids["data"]
         .as_array()
@@ -138,11 +146,11 @@ pub async fn artwork(title: String, key: String) -> ResultStr<(String, Vec<Strin
             s.starts_with("https://cdn2.steamgriddb.com/")
                 || s.starts_with("https://cdn.steamgriddb.com/")
         })
-        .take(8)
+        .take(100)
         .map(String::from)
         .collect();
     if urls.is_empty() {
-        return Err("No portrait artwork found".into());
+        return Err("No more artwork found".into());
     }
     Ok((game["name"].as_str().unwrap_or(&title).to_owned(), urls))
 }
@@ -155,4 +163,33 @@ pub fn lookup(title: String) -> ResultStr<()> {
         .spawn()
         .map_err(err)?;
     Ok(())
+}
+
+#[tauri::command]
+pub fn usage()->ResultStr<(f32,u64)>{
+    static METER:std::sync::OnceLock<Mutex<sysinfo::System>>=std::sync::OnceLock::new();
+    let mut meter=METER.get_or_init(||Mutex::new(sysinfo::System::new())).lock().map_err(err)?;
+    meter.refresh_cpu_usage();
+    meter.refresh_memory();
+    Ok((meter.global_cpu_usage(), meter.used_memory()))
+}
+
+#[tauri::command]
+pub fn reference(title:String, id:Option<u64>)->ResultStr<()> {
+    let mut url=reqwest::Url::parse("https://en.wikipedia.org/wiki/Special:Search").unwrap();
+    if let Some(id)=id {
+        url=reqwest::Url::parse(&format!("https://www.igdb.com/games/{id}")).map_err(err)?;
+    }else{url.query_pairs_mut().append_pair("search",&title);}
+    std::process::Command::new("explorer.exe").arg(url.as_str()).spawn().map_err(err)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn metadata(title:String,client:String,token:String)->ResultStr<serde_json::Value>{
+    let term=title.chars().filter(|c|c.is_alphanumeric()||c.is_whitespace()).take(150).collect::<String>();
+    if term.trim().is_empty(){return Err("Enter a game name".into())}
+    let http=reqwest::Client::builder().timeout(Duration::from_secs(15)).redirect(reqwest::redirect::Policy::none()).build().map_err(err)?;
+    let body=format!(r#"search "{term}"; fields name,summary,rating,first_release_date,genres.name,platforms.name,game_modes.name,screenshots.image_id,involved_companies.company.name,involved_companies.developer,involved_companies.publisher; limit 8;"#);
+    http.post("https://api.igdb.com/v4/games").header("Client-ID",client.trim()).bearer_auth(token.trim())
+        .body(body).send().await.map_err(err)?.error_for_status().map_err(err)?.json().await.map_err(err)
 }

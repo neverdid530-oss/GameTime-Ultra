@@ -32,7 +32,7 @@ import { summarize } from "./history-model";
 
 const tabs = [
   ["Profile", Sparkles],
-  ["Passport", BookOpen],
+  ["Collection", BookOpen],
   ["Memories", History],
   ["Desktop", Settings2],
   ["Backups", ShieldCheck],
@@ -428,7 +428,7 @@ function Passport({ games, controls, refresh }) {
       );
       refresh();
       select("");
-      controls.toast("Passport updated.");
+      controls.toast("Collection updated.");
     } catch (e) {
       controls.toast(String(e));
     }
@@ -720,8 +720,8 @@ function Profile({ games, s, now, change, go, pick }) {
                 <progress max={model.genres[0][1]} value={n} />
               </div>
             ))}
-            <button onClick={() => pick("Passport")}>
-              Edit genres in Passport <ChevronRight />
+            <button onClick={() => pick("Collection")}>
+              Edit genres in Collection <ChevronRight />
             </button>
           </section>
         )}
@@ -767,7 +767,7 @@ function Profile({ games, s, now, change, go, pick }) {
 }
 export function PlayerHub(props) {
   const [tab, pick] = useState("Profile");
-  const View = { Profile, Passport, Memories, Desktop, Backups: Backup }[tab];
+  const View = { Profile, Collection:Passport, Memories, Desktop, Backups: Backup }[tab];
   return (
     <div className="companion vHub">
       <div className="line wrap vTabs">

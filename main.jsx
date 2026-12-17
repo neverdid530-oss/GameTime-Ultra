@@ -1,5 +1,6 @@
 import { ProcessTable, ProcessDialog } from "./Processes";
-import { SteamGrid } from "./SteamGrid";
+import { Hero,Wellbeing } from "./Ultimate";
+import { SteamGrid, Keys } from "./SteamGrid";
 import { ListTree, Images, Radar } from "lucide-react";
 import React, { useEffect, useState, useRef, useMemo } from "react";
 import { createRoot } from "react-dom/client";
@@ -53,7 +54,7 @@ const sections = [
   ["History", History],
   ["Heatmap", CalendarDays],
   ["Wrapped", Sparkles],
-  ["Spending", Wallet],
+  
   ["Insights", ChartNoAxesColumn],
   ["Achievements", Trophy],
   ["Launcher accounts", Users],
@@ -90,7 +91,7 @@ function App() {
       ...defaults,
       ...JSON.parse(localStorage.preferences || "{}"),
     })),
-    [page, navigate] = useState(settings.home),
+    [page, navigate] = useState(settings.home==="Spending"?"Overview":settings.home),
     [items, update] = useState([]),
     [suggestions, setSuggestions] = useState(0),
     [popup, modal] = useState(null),
@@ -100,7 +101,7 @@ function App() {
     [scan, status] = useState("Connecting"),
     [notice, alert] = useState(""),
     [launching, busy] = useState({}),
-    [api, setApi] = useState("");
+    [credentials,setCredentials]=useState({client:"",token:""}),[api, setApi] = useState("");
   const { midnight, defaultAccent, accentKey, wallpaperKey } = themePalette(
     settings.theme,
   );
@@ -269,7 +270,7 @@ function App() {
       toast(e);
     }
   }
-  const controls = {
+  const controls = {go,credentials,
     midnight,
     save,
     modal,
@@ -285,7 +286,7 @@ function App() {
     artSaved(g) {
       bump((v) => v + 1);
       go(g.app ? "Apps" : "Games");
-      toast("Cover saved for " + g.title);
+      toast("Artwork saved for " + g.title);
     },
   };
   const from = start(settings.range),
@@ -318,7 +319,7 @@ function App() {
   );
   return (
     <main
-      data-theme={settings.theme}
+      data-neko={settings.theme} data-theme={settings.theme==="Neko Cloud"?"Light":settings.theme==="Neko Midnight"?"Midnight Kawaii":settings.theme}
       data-type={settings.font !== "Theme default"}
       data-motion={settings.motion && !(settings.eco && activeGame)}
       data-glass={settings.glass !== 95}
@@ -358,7 +359,7 @@ function App() {
           <div>
             GameTime
             <small>
-              ULTRA <span>v2.0</span>
+              ULTRA <span>v3.0</span>
             </small>
           </div>
         </div>
@@ -432,7 +433,10 @@ function App() {
               <button onClick={toggle}>Resume</button>
             </div>
           )}
-          {(page === "Games" || isApp) && (
+          {page==="Games"&&<Hero games={games} controls={controls}/>}
+ {page==="Overview"&&<Wellbeing games={visible} now={to}/>}
+ {page==="Settings"&&<Keys {...{api,setApi,credentials,setCredentials}}/>}
+ {(page === "Games" || isApp) && (
             <Library
               key={page + rev}
               {...{ controls, settings, change }}
@@ -489,7 +493,7 @@ function App() {
               archived={list.filter((g) => g.archived)}
             />
           )}
-          {["Now Playing", "Heatmap", "Wrapped", "Spending"].includes(page) && (
+          {["Now Playing", "Heatmap", "Wrapped"].includes(page) && (
             <Companion
               key={page}
               page={page}
@@ -537,7 +541,7 @@ function App() {
         <Options game={popup.game} controls={controls} />
       )}
       {popup?.type === "edit" && (
-        <Details
+        <Details controls={controls}
           game={popup.game}
           api={api}
           setApi={setApi}

@@ -1,6 +1,6 @@
 {
   "productName": "GameTime Ultra",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "identifier": "app.gametime.ultra",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -28,14 +28,14 @@
         "resizable": false,
         "alwaysOnTop": true,
         "skipTaskbar": true,
-        "width": 310,
-        "height": 84,
+        "width": 480,
+        "height": 148,
         "x": 35,
         "y": 45
       }
     ],
     "security": {
-      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn2.steamgriddb.com https://cdn.steamgriddb.com"
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn2.steamgriddb.com https://cdn.steamgriddb.com https://images.igdb.com"
     }
   },
   "bundle": {

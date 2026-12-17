@@ -1,0 +1,64 @@
+import React,{useState,useEffect} from 'react'
+import {invoke} from '@tauri-apps/api/core'
+import {activity,hours,fonts} from './ultimate'
+import {hidden} from './display'
+import {Art} from './library'
+import {last} from './stats'
+import './ultimate.css'
+
+const image=id=>id?'https://images.igdb.com/igdb/image/upload/t_1080p/'+id+'.jpg':''
+const art=g=>g.banner||image(g.info?.screenshots?.[0]?.image_id)||g.cover
+export function Hero({games,controls}){
+ const g=games.reduce((a,b)=>!a||Number(b.live)>Number(a.live)||b.live===a.live&&last(b)>last(a)?b:a,null)
+ if(!g)return null
+ return <section className="cinema">
+ {art(g)?<img src={art(g)} alt=""/>:<Art game={g}/>}
+ <article><small>✧　{g.live?'NOW PLAYING':last(g)?'LAST PLAYED':'IN YOUR LIBRARY'}</small>
+ <h1>{g.title}</h1><b>{g.info?.genres?.map(x=>x.name).join(' · ')}</b>
+ <p>{g.info?.summary||(!hidden()?hours(g.elapsed)+' played · '+g.sessions.length+' sessions':'')}</p>
+ <div className="line wrap"><button className="primary" disabled={controls.launching[g.title]||g.live} onClick={()=>controls.launch(g)}>{g.live?'Running':g.path?'▷ Continue playing':'Set launch file'}</button>
+ <button onClick={()=>controls.modal({type:'edit',game:g})}>ⓘ More info</button>
+ <button aria-label="Game options" onClick={()=>controls.modal({type:'options',game:g})}>•••</button></div></article></section>
+}
+export function Wellbeing({games,now}){
+ const [days,set]=useState(1),[filter,choose]=useState('All')
+ if(hidden())return null
+ const date=new Date(now*1000)
+ function start(offset,h=0){return new Date(date.getFullYear(),date.getMonth(),date.getDate()+offset,h).getTime()/1000}
+ const list=games.filter(g=>filter==='All'||Boolean(g.app)===(filter==='Apps'))
+ const total=activity(list,start(1-days),now),before=activity(list,start(1-2*days),start(1-days))
+ const bars=Array.from({length:days===1?24:days},(_,i)=>days===1?activity(list,start(0,i),start(0,i+1)):activity(list,start(i-days+1),start(i-days+2)))
+ const max=Math.max(...bars,1)
+ return <section className="panel flow"><div className="line wrap"><h2>Digital wellbeing</h2><div className="spacer"/>{[1,7,30].map(n=><button key={n} aria-pressed={days===n} onClick={()=>set(n)}>{n===1?'Today':n+' days'}</button>)}<select aria-label="Activity category" value={filter} onChange={e=>choose(e.target.value)}>{['All','Games','Apps'].map(x=><option key={x}>{x}</option>)}</select></div>
+ <div className="line wrap"><div className="dial" style={{'--fillTime':total/(now-start(1-days)||1)*360+'deg'}}><b>{hours(total)}</b></div>
+ <div style={{flex:1,minWidth:220}}><b>{total>=before?'↑':'↓'} {hours(Math.abs(total-before))} vs previous period</b>
+ <div className="timeBars">{bars.map((n,i)=><i key={i} title={(days===1?i+':00':new Date(start(i-days+1)*1000).toLocaleDateString())+' · '+hours(n)} style={{height:n/max*100+'%'}}/>)}</div><small>{days===1?'Midnight to midnight · hourly':'Oldest to newest · daily'}</small></div></div>
+ {list.map(g=>[g.title,activity([g],start(1-days),now)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([title,n])=><div className="line" key={title}>{title}<div className="spacer"/>{hours(n)}</div>)}
+ <small>Tracked running time includes background use. Overlaps count once in the total.</small></section>
+}
+export function About({game:g,controls,credentials,info,setInfo,tab}){
+ const [results,set]=useState([]),[status,msg]=useState(''),[zoom,view]=useState(''),[term,query]=useState(g.title)
+ async function search(){
+  if(!credentials.client||!credentials.token)return msg('Enter IGDB credentials in Settings first.')
+  msg('Searching…')
+  try{const rows=await invoke('metadata',{title:term,...credentials});set(rows);msg(rows.length?'Select the correct edition, then save changes.':'No matches')}catch(e){msg(String(e))}
+ }
+ const shots=info?.screenshots||[]
+ const action=(label,fn)=><button type="button" onClick={fn}>{label}</button>
+ const dates=g.sessions.map(x=>x[0])
+ const date=n=>n?new Date(n*1000).toLocaleDateString():'—'
+ const companies=role=>info?.involved_companies?.filter(c=>c[role]).map(c=>c.company)
+ return <>
+ {tab==='General'&&<>
+ <div className="line wrap"><input aria-label="IGDB game" value={term} onChange={e=>query(e.target.value)}/>{action('Search IGDB',search)}{action('Wikipedia',()=>invoke('reference',{title:g.title,id:null}).catch(e=>msg(String(e))))}</div>
+ {status&&<p>{status}</p>}
+ <div className="line wrap">{results.map(r=><React.Fragment key={r.id}>{action(r.name+' · '+date(r.first_release_date),()=>{setInfo(r);set([]);msg('Save changes to keep this match.')})}</React.Fragment>)}</div>
+ {info&&<div className="panel flow"><b>IGDB　{Math.round(info.rating)||'—'} / 100　 ·　 Released {date(info.first_release_date)}</b><p>{info.summary}</p>
+ {Object.entries({Genres:info.genres,Modes:info.game_modes,Platforms:info.platforms,Developer:companies('developer'),Publisher:companies('publisher')}).map(([k,v])=><div key={k}><b>{k}　</b>{v?.map(x=>x?.name).join(' · ')||'—'}</div>)}</div>}
+ <div className="panel flow"><h3>Your summary</h3><div className="line wrap">{!hidden()&&hours(g.elapsed)+' played · '}{dates.length} sessions · First {date(dates.at(-1))} · Last {date(dates[0])}</div>{action('Show history',()=>{controls.modal(null);controls.go('History')})}</div></>}
+ {['General','Screenshots'].includes(tab)&&<><h3>Screenshots · {shots.length}</h3>{!shots.length&&<p>Match a title on the General tab to see available screenshots.</p>}<div className="shots">{shots.slice(0,tab==='General'?4:shots.length).map(s=><button key={s.image_id} type="button" onClick={()=>view(image(s.image_id))}><img loading="lazy" src={image(s.image_id)} alt="Game screenshot"/></button>)}</div></>}
+ {zoom&&<button type="button" className="shotZoom" onClick={()=>view('')}><img src={zoom} alt="Close screenshot"/></button>}
+ {tab==='Files'&&<><p>Launch · {g.path||g.exe}</p><p>Tracking · {g.tracking_path||g.exe}</p>{action('Manage executable',()=>controls.modal({type:'options',game:g}))}</>}
+ {tab==='Counters'&&<><h2>{g.deaths||0} deaths</h2>{action('Open Overlay Studio',()=>{controls.modal(null);controls.go('Overlay')})}</>}
+ </>
+}

@@ -91,8 +91,7 @@ function Playing({ games, now, controls, paused, go }) {
       </button>
     );
   const today = dayOf(now),
-    data = summarize([g], 0, today, now),
-    spent = spending(readLedger(), g.title, "").total;
+    data = summarize([g], 0, today, now);
   return (
     <>
       <section className="panel cpHero">
@@ -115,9 +114,6 @@ function Playing({ games, now, controls, paused, go }) {
           <p>
             {g.live ? "Current session" : "Lifetime playtime"} ·{" "}
             {g.sessions.length} sessions
-            {spent > 0 && g.elapsed > 0 && !hidden()
-              ? " · " + money((spent * 3600) / g.elapsed) + "/hour"
-              : ""}
           </p>
           <div className="line wrap">
             {!g.live && (
@@ -155,7 +151,7 @@ function Playing({ games, now, controls, paused, go }) {
           [CalendarDays, "Today", playtime(data.days.get(today)?.seconds || 0)],
           [Timer, "All time", playtime(g.elapsed)],
           [Flame, "Play streak", data.current + " days"],
-          [Wallet, "Spent", money(spent)],
+          
         ]}
       />
       <section className="panel">
