@@ -20,9 +20,15 @@ import {
 } from "lucide-react";
 import { Counter, Details, Picker, enrich } from "./extras";
 import { Library, Options, Program } from "./library";
-import { Appearance, Insights, Timeline, Settings } from "./pages";
+import { Insights, Timeline } from "./pages";
+import { Trophy, Users } from "lucide-react";
+import { Achievements } from "./Achievements";
+import { Launchers } from "./Launchers";
+import { Preferences } from "./Preferences";
+import { setDisplay, navLabel } from "./display";
 import { ranges, start, stats } from "./stats";
 import "./style.css";
+import "./upgrade.css";
 const sections = [
   ["Overview", LayoutDashboard],
   ["Games", Gamepad2],
@@ -30,6 +36,8 @@ const sections = [
   ["Processes", ListTree],
   ["History", History],
   ["Insights", ChartNoAxesColumn],
+  ["Achievements", Trophy],
+  ["Launcher accounts", Users],
   ["Appearance", Palette],
   ["SteamGridDB", Images],
   ["Overlay", PanelsTopLeft],
@@ -37,6 +45,17 @@ const sections = [
 ];
 const defaults = {
   home: "Games",
+  theme: localStorage.accent || localStorage.background ? "Dusk" : "Dark",
+  text: 100,
+  menu: 100,
+  content: 100,
+  banner: true,
+  language: "en",
+  region: "",
+  clock: "Automatic",
+  days: false,
+  visibility: "Show all",
+  quality: "Standard",
   view: "Grid",
   size: "Standard",
   sort: "Last played",
@@ -59,7 +78,8 @@ function App() {
     [launching, busy] = useState({}),
     [api, setApi] = useState(""),
     [background, setBg] = useState(localStorage.background || ""),
-    [accent, pick] = useState(localStorage.accent || "#ff429e");
+    [accent, pick] = useState(localStorage.accent || "#efbf60");
+  setDisplay(settings);
   const timer = useRef(null),
     seq = useRef(0),
     pending = useRef(false),
@@ -102,7 +122,12 @@ function App() {
     load();
     const poll = setInterval(load, 2500);
     const drops = setInterval(async () => {
-      if (active.current.popup || pending.current) return;
+      if (
+        active.current.popup ||
+        pending.current ||
+        document.querySelector(".accountDialog")
+      )
+        return;
       pending.current = true;
       try {
         const drop = await invoke("take_drop");
@@ -178,6 +203,8 @@ function App() {
   }
   const controls = {
     modal,
+    toast,
+    reload: load,
     pref,
     launch,
     launching,
@@ -215,13 +242,20 @@ function App() {
   );
   return (
     <main
+      data-theme={settings.theme}
+      data-photo={!!background}
       style={{
+        "--text": settings.text / 100,
+        "--menu": settings.menu / 100,
+        "--scale": settings.content / 100,
         "--accent": accent,
         "--ink": light > 0.36 ? "#160f23" : "white",
         "--bright":
-          light < 0.18
-            ? "color-mix(in srgb, var(--accent), white 47%)"
-            : accent,
+          settings.theme === "Light"
+            ? "color-mix(in srgb,var(--accent),black 48%)"
+            : light < 0.18
+              ? "color-mix(in srgb, var(--accent), white 47%)"
+              : accent,
         "--dim": settings.dim / 100,
       }}
     >
@@ -237,7 +271,7 @@ function App() {
           <div>
             GameTime
             <small>
-              ULTRA <span>v1.5</span>
+              ULTRA <span>v1.6</span>
             </small>
           </div>
         </div>
@@ -245,14 +279,16 @@ function App() {
           {sections.map(([name, Icon], i) => (
             <React.Fragment key={name}>
               {(i === 0 || name === "Appearance") && (
-                <div className="group">{i ? "Preferences" : "Library"}</div>
+                <div className="group">
+                  {navLabel(i ? "Preferences" : "Library")}
+                </div>
               )}
               <button
                 aria-current={page === name ? "page" : undefined}
                 onClick={() => go(name)}
               >
                 <Icon size={18} />
-                {name}
+                <span>{navLabel(name)}</span>
                 {name === "Games" && <small>{games.length}</small>}
                 {name === "Apps" && apps.length > 0 && (
                   <small>{apps.length}</small>
@@ -280,7 +316,7 @@ function App() {
       <div className="workspace">
         <div className="content">
           <header>
-            <h1>{page}</h1>
+            <h1>{navLabel(page)}</h1>
             <div className="spacer" />
             {(analytics || page === "Games" || isApp) && (
               <nav>
@@ -290,7 +326,7 @@ function App() {
                     aria-pressed={settings.range === i}
                     onClick={() => change("range", i)}
                   >
-                    {r}
+                    {navLabel(r)}
                   </button>
                 ))}
               </nav>
@@ -333,17 +369,27 @@ function App() {
               controls={controls}
             />
           )}
-          {page === "Appearance" && (
-            <Appearance
-              {...{ settings, change, accent, pick, background, setBg }}
-            />
+          {page === "Achievements" && (
+            <Achievements games={list} settings={settings} change={change} />
           )}
-          {page === "Settings" && (
-            <Settings
-              settings={settings}
-              change={change}
+          {page === "Launcher accounts" && (
+            <Launchers library={list} controls={controls} />
+          )}
+          {["Appearance", "Settings"].includes(page) && (
+            <Preferences
+              {...{
+                settings,
+                change,
+                accent,
+                pick,
+                background,
+                setBg,
+                controls,
+                page,
+                go,
+                sections,
+              }}
               archived={list.filter((g) => g.archived)}
-              controls={controls}
             />
           )}
           {page === "History" && (

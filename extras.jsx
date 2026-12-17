@@ -1,3 +1,4 @@
+import { hidden, coverWidth } from "./display";
 import { Art } from "./library";
 import { resizePhoto } from "./pages";
 import React, { useEffect, useState } from "react";
@@ -228,7 +229,9 @@ export function Details({ game, close, api, setApi }) {
                   const f = e.target.files[0];
                   if (f)
                     try {
-                      pick(await resizePhoto(f, 420, 630));
+                      pick(
+                        await resizePhoto(f, coverWidth(), coverWidth() * 1.5),
+                      );
                     } catch {
                       notify("Choose a valid image");
                     }
@@ -273,9 +276,9 @@ export function Details({ game, close, api, setApi }) {
               </label>
             </div>
             <p>
-              {(game.elapsed / 3600).toFixed(1)} h logged · {game.deaths || 0}{" "}
-              deaths · Edit the estimate after lookup. This measures time, not
-              story completion.
+              {hidden() ? "•••" : (game.elapsed / 3600).toFixed(1)} h logged ·{" "}
+              {game.deaths || 0} deaths · Edit the estimate after lookup. This
+              measures time, not story completion.
             </p>
           </>
         )}
@@ -362,7 +365,7 @@ export function Picker({ games, close }) {
           <div className="suggest">
             <Art game={g} />
             <h2>{g.title}</h2>
-            <p>{g.why}</p>
+            <p>{hidden() ? "Suggested for this session" : g.why}</p>
           </div>
         ) : (
           <p>No unfinished, inactive games available.</p>

@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod features;
+mod launchers;
 mod library;
 mod processes;
 use rusqlite::OptionalExtension;
@@ -15,6 +16,12 @@ use tauri::{Manager, State};
 type ResultStr<T> = Result<T, String>;
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
+}
+// Steam can store forward slashes even when Windows reports backslashes.
+fn windows_path(raw: &str) -> String {
+    raw.trim_start_matches(r"\\?\")
+        .replace('/', r"\")
+        .to_lowercase()
 }
 struct Tracker {
     db: Connection,
@@ -37,6 +44,7 @@ struct Game {
     archived: bool,
     deaths: i64,
     live: bool,
+    active_seconds: Option<i64>,
     sessions: Vec<(i64, i64)>,
 }
 impl Tracker {
@@ -138,7 +146,18 @@ fn snapshot(t: &Tracker) -> ResultStr<Vec<Game>> {
                     |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
                 )
                 .map_err(err)?;
+            let active_seconds = t
+                .live
+                .get(&title)
+                .map(|id| {
+                    t.db.query_row("SELECT stop-start FROM sessions WHERE id=?", [id], |r| {
+                        r.get::<_, i64>(0)
+                    })
+                })
+                .transpose()
+                .map_err(err)?;
             Ok(Game {
+                active_seconds,
                 path,
                 favorite,
                 archived,
@@ -167,8 +186,48 @@ fn steamgrid_preferences() -> ResultStr<()> {
         .map_err(err)?;
     Ok(())
 }
+#[tauri::command]
+fn startup(app: tauri::AppHandle, enable: Option<bool>) -> ResultStr<bool> {
+    use tauri_plugin_autostart::ManagerExt;
+    let startup = app.autolaunch();
+    if let Some(on) = enable {
+        if on {
+            startup.enable().map_err(err)?
+        } else {
+            startup.disable().map_err(err)?
+        }
+    }
+    startup.is_enabled().map_err(err)
+}
+#[tauri::command]
+async fn discover_games(service: String, custom: bool) -> ResultStr<Option<launchers::Discovery>> {
+    let dir = if custom {
+        let Some(f) = rfd::AsyncFileDialog::new()
+            .set_title("Select a library containing game folders")
+            .pick_folder()
+            .await
+        else {
+            return Ok(None);
+        };
+        Some(f.path().to_owned())
+    } else {
+        None
+    };
+    tauri::async_runtime::spawn_blocking(move || launchers::discover(&service, dir))
+        .await
+        .map_err(err)?
+        .map(Some)
+}
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
@@ -223,10 +282,8 @@ fn main() {
                                         p.name().to_string_lossy().eq_ignore_ascii_case(exe)
                                             && match path {
                                                 Some(full) => p.exe().is_some_and(|f| {
-                                                    f.to_string_lossy()
-                                                        .trim_start_matches(r"\\?\")
-                                                        .to_lowercase()
-                                                        == full.to_lowercase()
+                                                    windows_path(&f.to_string_lossy())
+                                                        == windows_path(full)
                                                 }),
                                                 None if exe == "Client-Win64-Shipping.exe" => {
                                                     p.exe().is_some_and(|f| {
@@ -253,6 +310,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             dashboard,
+            startup,
+            discover_games,
             running_processes,
             steamgrid_preferences,
             library::save_program,
@@ -385,4 +444,31 @@ fn upgrade_and_restore_preserve_existing_history() {
         assert_eq!(game.sessions, vec![(20, 120)]);
         assert_eq!(game.archived, archived);
     }
+}
+
+#[test]
+fn launcher_and_process_paths_match() {
+    let from_steam = windows_path("C:/Games/Example/Game.exe");
+    assert_eq!(from_steam, windows_path(r"\\?\C:\games\Example\GAME.exe"));
+    assert_ne!(from_steam, windows_path(r"D:\Games\Example\Game.exe"));
+}
+#[test]
+fn active_seconds_reset_after_a_gap() {
+    let mut t = Tracker::new(Connection::open_in_memory().unwrap()).unwrap();
+    let read = |t: &Tracker| {
+        snapshot(t)
+            .unwrap()
+            .into_iter()
+            .find(|g| g.title == "Elden Ring")
+            .unwrap()
+            .active_seconds
+    };
+    let games = HashSet::from(["Elden Ring".to_string()]);
+    t.tick(10, games.clone()).unwrap();
+    t.tick(20, games.clone()).unwrap();
+    assert_eq!(read(&t), Some(10));
+    t.tick(60, games).unwrap();
+    assert_eq!(read(&t), Some(0));
+    t.tick(65, HashSet::new()).unwrap();
+    assert_eq!(read(&t), None);
 }

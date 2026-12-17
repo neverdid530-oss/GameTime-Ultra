@@ -150,3 +150,55 @@ test("default titles and units", () => {
   assert.equal(memorySize(26214400), "25.0 MB");
   assert.equal(memorySize(1073741824), "1.00 GB");
 });
+
+import { achievements, milestoneSummary } from "./milestones.js";
+import { setDisplay, playtime, navLabel, clock, number } from "./display.js";
+
+test("29 tracker milestones, 7 per game, archived game history and no apps", () => {
+  const { milestones, ladders } = achievements([
+    { title: "A", archived: true, sessions: [[10, 3610]] },
+    { title: "B", sessions: [] },
+    { title: "Browser", app: true, sessions: [[0, 72000]] },
+  ]);
+  assert.equal(milestoneSummary(milestones).total, 29);
+  assert.equal(milestoneSummary(ladders).total, 14);
+  assert.equal(milestones[0].value, 1);
+  assert.equal(milestones[2].value, 1);
+  assert.equal(milestones[3].value, 1);
+  assert.equal(milestoneSummary(ladders).earned[0].at, 3610);
+  assert.equal(milestoneSummary(ladders).next[0].left, 4);
+});
+test("monthly progress uses local midnight and clips sessions at now", () => {
+  const boundary = +new Date(2026, 11, 1) / 1000;
+  const { milestones } = achievements(
+    [{ title: "A", sessions: [[boundary - 7200, boundary + 7200]] }],
+    new Date((boundary + 3600) * 1000),
+  );
+  assert.equal(milestones[0].value, 3);
+  assert.equal(milestones[1].value, 1);
+  assert.equal(milestones[1].levels[0].left, 9);
+});
+test("overlapping sessions earn an award at the instant their sum reaches 10 hours", () => {
+  const { milestones } = achievements([
+    { title: "A", sessions: [[0, 21600]] },
+    { title: "B", sessions: [[0, 21600]] },
+  ]);
+  assert.equal(milestones[0].levels[0].at, 18000);
+  assert.equal(milestones[0].levels[1].at, null);
+});
+test("formatting settings mask durations without modifying tracked time", () => {
+  const game = { live: true, active_seconds: 128 };
+  setDisplay({ days: true, language: "ms", region: "en-US", clock: "12-hour" });
+  assert.equal(playtime(91800), "1d 1h 30m");
+  assert.equal(navLabel("Games"), "Permainan");
+  assert.equal(number(1234.5), "1,234.5");
+  assert.match(clock(+new Date(2026, 11, 4, 15) / 1000), /PM/);
+  setDisplay({ visibility: "Running only" });
+  assert.equal(playtime(91800, game), "2m 8s");
+  assert.equal(playtime(91800), "•••");
+  assert.equal(playtime(91800, { live: true, active_seconds: null }), "•••");
+  setDisplay({ visibility: "Hide all" });
+  assert.equal(playtime(91800, game), "•••");
+  setDisplay({});
+  assert.equal(playtime(91800, game), "25h 30m");
+});

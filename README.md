@@ -1,4 +1,4 @@
-# GameTime Ultra • v1.5.0
+# GameTime Ultra • v1.6.0
 
 Windows x64 playtime tracker built with React, Tauri 2, Rust and bundled SQLite.
 
@@ -6,22 +6,31 @@ Windows x64 playtime tracker built with React, Tauri 2, Rust and bundled SQLite.
 
 Extract the entire Windows ZIP into one folder. Keep WebView2Loader.dll beside gametime-ultra.exe. Double-click the EXE. Windows 10/11 x64 and Microsoft Edge WebView2 Runtime required. This build is unsigned. Keep one instance open or minimized while you play. Closing the window stops tracking.
 
-Close older versions before upgrading. Version 1.5 reuses your existing GameTime database. No import is required. Back up your existing database before upgrading.
+Close older versions before upgrading. Version 1.6 reuses your existing GameTime database. No import is required. Back up your existing database before upgrading.
 
-## New in v1.5
+## New in v1.6
+
+- **Achievements** has 29 milestones for lifetime hours, monthly playtime, game sessions and games played. Each game also has seven levels. Open Game ladders to find a title. The banner shows your latest unlocks and the closest goals. These are local GameTime awards calculated from recorded sessions, including archived games. Apps are excluded. Monthly goals reset at local midnight on the first of the month.
+- **Launcher accounts** stores one local profile per platform. Choose **Add profile** to enter a display name, link existing games or import selected installations. **Scan Steam** looks for local Steam display names and installed games. Epic uses install manifests. Xbox and GOG check C:\XboxGames and C:\GOG Games. Choose a folder for other locations or Battle.net. PlayStation and Nintendo support manual links. No third-party sign-in, cloud playtime, platform trophies or passwords are used.
+- Review the executable for each selected game before saving. Imports can fill in missing paths. Existing path links are preserved. If a scan misses a game, open it normally and add it via Processes. Unlinking a profile keeps your games, history and artwork.
+- **Appearance** includes Dark, Light and Dusk themes, accent presets and a custom color picker. Adjust text, content and sidebar sizes independently from 90% to 130%. Cover quality applies to new local images. The wallpaper and dimming controls are below the poster settings.
+- **Settings → General** offers opt-in Windows startup, start page, English or Malay navigation labels, region, clock format, days in playtime and duration visibility. Running only shows the current tracked session on library cards. Hide all masks duration labels while tracking continues. Timestamps, achievements and charts may still indicate activity. Settings also includes search, Shortcuts, Archive and About.
+- Profiles and display settings live in local WebView storage on this PC. Session history remains in SQLite. If you move the portable folder, turn off startup first and re-enable it in the new location.
+
+## Processes and SteamGridDB
 
 - Open **Processes** in the sidebar, or choose **Add app** or **Add game**. Start the program first, then select its row. The executable and title are filled in automatically. Confirm App or Game, then save. The next tracking scan starts recording if the program is still running. Saving does not start another copy.
 - Search by name, .exe, process ID or folder. PID, CPU and memory columns are sortable. The picker refreshes every 3.5 seconds while visible. Turn off Auto refresh to freeze the list. Use Refresh for a new sample. CPU is an estimate across logical processors. Memory sums working sets, so shared memory may be counted twice.
 - Instances with the same path share one row and contribute a single tracking session. Hover for all process IDs. Separate installations can have separate rows, but each filename still has one library entry. Link updates that entry. If Windows hides a path, recording by filename is available without direct launching. You can change the binding later via •••. Choose **Browse or enter .exe** to add a program that is not currently running.
 - The process list stays local. GameTime does not send the list to SteamGridDB. Open **SteamGridDB** under Preferences or choose **••• → SteamGridDB covers** on an item. Click **Get API key**, sign in on the external site, and paste your personal key into GameTime. Choose a title, search, select a poster and click **Apply cover**. The key is cleared on exit. You can also clear it manually.
-- Both new pages can be selected as your startup page in Settings.
+- Both pages can be selected as your startup page in Settings.
 
 ## Quick start
 
 1. Open **Games**. Starter entries can track matching processes without a linked path. Use **Play** on an unlinked title to choose its trusted local executable, then press **Play** again to launch it. When a store requires its launcher, start the game normally and let GameTime detect the running process.
 2. Use **Add game** or drop a local .exe into the window. You can also type just a filename for tracking without launching. Use the executable of the running game. Each filename can only be tracked once. Use the ••• menu to change an existing link.
 3. Star a favorite, search with Ctrl+K, toggle grid/list view or sort the library. The date pills use local calendar days. Library totals reflect the selected time range across the whole category. Not played and last played use lifetime history.
-4. Use **Apps** to track non-game software separately. Move an item between categories or archive it via •••. Archive hides the item and stops tracking without deleting records. Restore from Settings.
+4. Use **Apps** to track non-game software separately. Move an item between categories or archive it via •••. Archive hides the item and stops tracking without deleting records. Restore from Settings → Archive.
 5. **Pause tracking** stops adding time for games and apps. Processes are still detected. Resuming starts new sessions. Pausing ends on exit.
 6. **Overview** and **Insights** summarize games. **History** shows both games and apps. Sessions spanning date boundaries are clipped to the selected period. Weekday bars use local time.
 7. Choose **Appearance** to adjust poster size, accent, wallpaper and dimming. Click a poster to change it. Local JPG, PNG and WebP images work offline. **Settings** lets you pick the startup page.

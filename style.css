@@ -29,7 +29,7 @@
 body {
   margin: 0;
   font:
-    14px Inter,
+    calc(14px * var(--text, 1)) Inter,
     "Segoe UI",
     sans-serif;
   color: #fcf9ff;
@@ -98,7 +98,7 @@ button,
   justify-content: center;
   white-space: nowrap;
   font-weight: 550;
-  font-size: 13px;
+  font-size: calc(13px * var(--text, 1));
   line-height: 1.35;
   transition:
     background 0.16s,
@@ -135,12 +135,12 @@ button svg {
 small,
 p,
 sub {
-  font-size: 12px;
+  font-size: calc(12px * var(--text, 1));
   color: var(--muted);
   line-height: 1.65;
 }
 p {
-  font-size: 13px;
+  font-size: calc(13px * var(--text, 1));
   margin: 10px 0 18px;
 }
 h1,
@@ -152,13 +152,13 @@ h3 {
   line-height: 1.15;
 }
 h1 {
-  font-size: 36px;
+  font-size: calc(36px * var(--text, 1));
 }
 h2 {
-  font-size: 21px;
+  font-size: calc(21px * var(--text, 1));
 }
 h3 {
-  font-size: 16px;
+  font-size: calc(16px * var(--text, 1));
   margin: 18px 0 12px;
 }
 .primary,
@@ -197,7 +197,7 @@ nav button:hover {
   margin: 0 8px 40px;
   gap: 10px;
   font:
-    700 22px/0.95 Space,
+    700 calc(22px * var(--text, 1))/0.95 Space,
     sans-serif;
   letter-spacing: -0.06em;
 }
@@ -221,19 +221,19 @@ nav button:hover {
   gap: 9px;
   margin-top: 5px;
   letter-spacing: 0.24em;
-  font: 700 10px Inter;
+  font: 700 calc(10px * var(--text, 1)) Inter;
   letter-spacing: 0.22em;
   color: var(--bright);
 }
 .brand span {
-  font: 550 10px Inter;
+  font: 550 calc(10px * var(--text, 1)) Inter;
   letter-spacing: 0;
   color: #b2a3bf;
 }
 .group {
   font-weight: 650;
   color: #9283a5;
-  font-size: 10px;
+  font-size: calc(10px * var(--text, 1));
   text-transform: uppercase;
   letter-spacing: 0.14em;
   margin: 0 14px 12px;
@@ -251,7 +251,7 @@ nav button:hover {
   gap: 13px;
   width: 100%;
   justify-content: start;
-  font-size: 14px;
+  font-size: calc(14px * var(--text, 1));
   padding: 13px 15px;
   margin-bottom: 4px;
   font-weight: 520;
@@ -275,7 +275,7 @@ nav button:hover {
 }
 .railNav small {
   margin-left: auto;
-  font: 600 11px Inter;
+  font: 600 calc(11px * var(--text, 1)) Inter;
   background: #ffffff0e;
   padding: 3px 7px;
   border-radius: 6px;
@@ -287,7 +287,7 @@ nav button:hover {
   padding-top: 18px;
 }
 .track {
-  font-size: 12px;
+  font-size: calc(12px * var(--text, 1));
   color: #d0c2df;
   margin: 0 0 16px 12px;
 }
@@ -330,14 +330,14 @@ nav,
 nav button {
   padding: 8px 15px;
   border-radius: 24px;
-  font-size: 12px;
+  font-size: calc(12px * var(--text, 1));
   color: #ddcfe9;
 }
 .summary {
   color: #ddcfe9;
   gap: 8px;
   margin: -9px 0 26px;
-  font-size: 13px;
+  font-size: calc(13px * var(--text, 1));
   font-weight: 500;
 }
 .summary svg {
@@ -371,7 +371,7 @@ select,
   border-radius: 10px;
   border: 1px solid var(--line);
   background: #120c1dba;
-  font-size: 13px;
+  font-size: calc(13px * var(--text, 1));
   padding: 11px 13px;
   min-width: 0;
 }
@@ -402,7 +402,7 @@ kbd {
   padding: 3px 6px;
   border: 1px solid #ffffff1a;
   border-radius: 5px;
-  font: 500 11px Inter;
+  font: 500 calc(11px * var(--text, 1)) Inter;
 }
 .filters {
   margin-top: 15px;
@@ -415,7 +415,7 @@ kbd {
 }
 .filters button {
   gap: 6px;
-  font-size: 12px;
+  font-size: calc(12px * var(--text, 1));
   font-weight: 550;
 }
 .categories button {
@@ -466,7 +466,7 @@ select {
   appearance: none;
   background: none;
   color: inherit;
-  font: 550 12px Inter;
+  font: 550 calc(12px * var(--text, 1)) Inter;
   padding: 10px 30px 10px 34px;
 }
 option {
@@ -584,10 +584,10 @@ option {
     ),
     linear-gradient(155deg, hsl(calc(var(--hue) + 60) 62% 45%), #181028);
   color: #fff9;
-  font: 700 16px Space;
+  font: 700 calc(16px * var(--text, 1)) Space;
 }
 .grid .blank {
-  font-size: 64px;
+  font-size: calc(64px * var(--text, 1));
   letter-spacing: -0.08em;
   padding-bottom: 25%;
 }
@@ -605,7 +605,7 @@ option {
 }
 .caption strong {
   font:
-    700 19px/1.12 Space,
+    700 calc(19px * var(--text, 1))/1.12 Space,
     sans-serif;
   letter-spacing: -0.033em;
   display: -webkit-box;
@@ -620,7 +620,7 @@ option {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: calc(12px * var(--text, 1));
   color: #ede2f8;
   font-weight: 500;
 }
@@ -636,7 +636,7 @@ option {
 }
 .last {
   color: #bbb0cc;
-  font-size: 11px;
+  font-size: calc(11px * var(--text, 1));
 }
 .grid .favorite,
 .running {
@@ -666,7 +666,7 @@ option {
   padding: 0 10px;
   height: 27px;
   font-weight: 650;
-  font-size: 11px;
+  font-size: calc(11px * var(--text, 1));
   border-radius: 15px;
   gap: 6px;
 }
@@ -725,7 +725,7 @@ option {
   width: 49px;
 }
 .list .caption strong {
-  font-size: 17px;
+  font-size: calc(17px * var(--text, 1));
 }
 .list .running {
   display: none;
@@ -747,7 +747,7 @@ option {
   border-radius: 8px;
 }
 .progress {
-  font-size: 12px;
+  font-size: calc(12px * var(--text, 1));
   color: var(--muted);
   min-width: 110px;
   width: 90%;
@@ -757,7 +757,7 @@ option {
 }
 .hint {
   text-align: center;
-  font-size: 12px;
+  font-size: calc(12px * var(--text, 1));
   margin-top: 26px;
 }
 .empty {
@@ -782,7 +782,7 @@ option {
 }
 .metrics span {
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--text, 1));
 }
 .metrics svg,
 .counter svg,
@@ -792,7 +792,7 @@ option {
 .metrics b {
   display: block;
   margin-top: 12px;
-  font: 700 30px Space;
+  font: 700 calc(30px * var(--text, 1)) Space;
 }
 .chart {
   display: flex;
@@ -810,7 +810,7 @@ option {
   border-radius: 8px 8px 2px 2px;
 }
 .chart span {
-  font-size: 12px;
+  font-size: calc(12px * var(--text, 1));
   color: var(--muted);
 }
 .session,
@@ -884,7 +884,7 @@ input[type="range"] {
   cursor: pointer;
 }
 code {
-  font-size: 12px;
+  font-size: calc(12px * var(--text, 1));
   color: var(--bright);
 }
 aside {
@@ -928,7 +928,7 @@ form > .primary {
 .field {
   display: grid;
   gap: 8px;
-  font-size: 13px;
+  font-size: calc(13px * var(--text, 1));
   margin-bottom: 16px;
 }
 .options > button {
@@ -1002,7 +1002,7 @@ form nav {
   border-radius: 13px;
   background: #291f39;
   color: #f8ecff;
-  font-size: 13px;
+  font-size: calc(13px * var(--text, 1));
 }
 .toast {
   position: fixed;
@@ -1040,13 +1040,13 @@ form nav {
 }
 .hud b {
   margin: 0 0 0 auto;
-  font: 700 29px Space;
+  font: 700 calc(29px * var(--text, 1)) Space;
 }
 .hud button {
   padding: 4px;
 }
 .hud sub {
-  font-size: 11px;
+  font-size: calc(11px * var(--text, 1));
   color: #e2d7ee;
 }
 @media (max-width: 1170px) {
@@ -1055,7 +1055,7 @@ form nav {
     padding: 25px 12px 16px;
   }
   .brand {
-    font-size: 20px;
+    font-size: calc(20px * var(--text, 1));
     margin: 0 5px 30px;
   }
   .content {
@@ -1071,7 +1071,7 @@ form nav {
     gap: 16px;
   }
   .filters button {
-    font-size: 12px;
+    font-size: calc(12px * var(--text, 1));
   }
 }
 @media (max-width: 1030px) {
@@ -1080,7 +1080,7 @@ form nav {
     padding: 22px 10px 14px;
   }
   .brand {
-    font-size: 19px;
+    font-size: calc(19px * var(--text, 1));
     gap: 7px;
   }
   .brandIcon {
@@ -1093,14 +1093,14 @@ form nav {
   }
   .railNav button {
     padding: 11px;
-    font-size: 13px;
+    font-size: calc(13px * var(--text, 1));
     gap: 10px;
   }
   .content {
     padding: 20px 18px;
   }
   h1 {
-    font-size: 30px;
+    font-size: calc(30px * var(--text, 1));
   }
   nav button {
     padding: 7px 10px;
@@ -1137,18 +1137,18 @@ form nav {
 }
 @media (max-width: 930px) {
   .foot button {
-    font-size: 12px;
+    font-size: calc(12px * var(--text, 1));
     padding: 8px;
   }
   .categories button {
     padding: 8px;
   }
   .filters button {
-    font-size: 11px;
+    font-size: calc(11px * var(--text, 1));
   }
   .sorting select {
     padding: 9px 24px 9px 8px;
-    font-size: 11px;
+    font-size: calc(11px * var(--text, 1));
   }
   .sorting svg:first-child {
     display: none;
@@ -1164,10 +1164,10 @@ form nav {
     right: 9px;
   }
   .caption strong {
-    font-size: 17px;
+    font-size: calc(17px * var(--text, 1));
   }
   .captionStats {
-    font-size: 11px;
+    font-size: calc(11px * var(--text, 1));
   }
   .search kbd {
     display: none;
@@ -1205,7 +1205,7 @@ form nav {
 .list .actions .primary {
   padding-inline: 4px;
   gap: 4px;
-  font-size: 12px;
+  font-size: calc(12px * var(--text, 1));
 }
 .list .more {
   padding-inline: 7px;
@@ -1215,7 +1215,7 @@ form nav {
     gap: 5px;
   }
   .list .primary {
-    font-size: 11px;
+    font-size: calc(11px * var(--text, 1));
   }
   .list .actions .live svg {
     display: none;
@@ -1239,7 +1239,7 @@ form nav {
 .autoRefresh {
   white-space: nowrap;
   cursor: pointer;
-  font-size: 12px;
+  font-size: calc(12px * var(--text, 1));
   color: var(--muted);
   display: flex;
   align-items: center;
@@ -1254,7 +1254,7 @@ form nav {
   gap: 4px;
 }
 .processFilters button {
-  font-size: 12px;
+  font-size: calc(12px * var(--text, 1));
   padding: 7px 12px;
   border-radius: 24px;
 }
@@ -1273,7 +1273,7 @@ form nav {
   grid-template-columns: minmax(0, 1fr) 13% 12% 16% 15%;
   text-align: right;
   align-items: stretch;
-  font-size: 12px;
+  font-size: calc(12px * var(--text, 1));
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   gap: 0;
@@ -1294,7 +1294,7 @@ form nav {
   display: flex;
   justify-content: end;
   gap: 4px;
-  font-size: 11px;
+  font-size: calc(11px * var(--text, 1));
   padding: 12px;
   align-items: center;
   color: var(--muted);
@@ -1339,13 +1339,13 @@ form nav {
   gap: 12px;
 }
 .processName .name strong {
-  font-size: 13px;
+  font-size: calc(13px * var(--text, 1));
   font-weight: 610;
   color: #fff;
 }
 .processName .name small {
   font-weight: 450;
-  font-size: 11px;
+  font-size: calc(11px * var(--text, 1));
   margin-top: 2px;
 }
 .monogram {
@@ -1354,7 +1354,7 @@ form nav {
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  font: 700 17px Space;
+  font: 700 calc(17px * var(--text, 1)) Space;
   border-radius: 10px;
   background: hsl(var(--hue) 50% 55%/0.2);
   color: hsl(var(--hue) 95% 82%);
@@ -1389,7 +1389,7 @@ form nav {
 .procNote {
   display: block;
   margin: 11px 2px 0;
-  font-size: 11px;
+  font-size: calc(11px * var(--text, 1));
 }
 .processModal {
   width: min(880px, 94vw);
@@ -1423,7 +1423,7 @@ form nav {
   color: var(--bright);
 }
 .categoryPick span {
-  font-size: 12px;
+  font-size: calc(12px * var(--text, 1));
   color: var(--muted);
   margin-right: auto;
 }
@@ -1478,7 +1478,7 @@ form nav {
   box-shadow: 0 5px 22px #10081c7a;
 }
 .coverPreview .blank {
-  font-size: 36px;
+  font-size: calc(36px * var(--text, 1));
 }
 .gridInputs h2 {
   margin-bottom: 19px;
@@ -1489,13 +1489,13 @@ form nav {
 }
 .gridInputs label {
   font-weight: 500;
-  font-size: 12px;
+  font-size: calc(12px * var(--text, 1));
   min-width: 0;
   color: var(--muted);
 }
 .gridInputs label input,
 .gridInputs label select {
-  font-size: 13px;
+  font-size: calc(13px * var(--text, 1));
   color: white;
 }
 form.gridQuery {
@@ -1521,7 +1521,7 @@ form.gridQuery label {
   display: flex;
   align-items: center;
   gap: 11px;
-  font-size: 13px;
+  font-size: calc(13px * var(--text, 1));
   color: var(--muted);
   border-top: 1px solid var(--line);
   padding-top: 17px;

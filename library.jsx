@@ -28,7 +28,8 @@ import {
   Layers,
   CheckCircle2,
 } from "lucide-react";
-import { starter, last, duration, filterLibrary } from "./stats";
+import { starter, last, filterLibrary } from "./stats";
+import { playtime as duration, hidden, locale } from "./display";
 
 export function Art({ game: g }) {
   const index = starter.indexOf(g.title),
@@ -72,7 +73,7 @@ function lastLabel(g) {
   if (then.toDateString() === today.toDateString()) return "Played yesterday";
   return (
     "Last played " +
-    then.toLocaleDateString("en-GB", {
+    then.toLocaleDateString(locale(), {
       day: "numeric",
       month: "short",
       ...(then.getFullYear() !== new Date().getFullYear()
@@ -82,11 +83,13 @@ function lastLabel(g) {
   );
 }
 export function Progress({ game: g }) {
-  const label = g.done
-    ? "Finished"
-    : g.goal
-      ? (g.elapsed / 3600).toFixed(1) + " / " + g.goal + " h"
-      : "Set target";
+  const label = hidden()
+    ? "•••"
+    : g.done
+      ? "Finished"
+      : g.goal
+        ? (g.elapsed / 3600).toFixed(1) + " / " + g.goal + " h"
+        : "Set target";
   return (
     <div className="progress">
       <span>{label}</span>
@@ -132,7 +135,8 @@ export function GameCard({ game: g, controls }) {
           <strong title={g.title}>{g.title}</strong>
           <span className="captionStats">
             <Clock3 size={13} />
-            {duration(g.time)} <i /> {g.count} session{g.count === 1 ? "" : "s"}
+            {duration(g.time, g)} <i /> {g.count} session
+            {g.count === 1 ? "" : "s"}
           </span>
           <span className="last">
             {g.app && !g.live
