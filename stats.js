@@ -31,3 +31,21 @@ export function stats(games, from, to) {
     })
     .sort((a, b) => b.time - a.time);
 }
+export function recommend(games, minutes) {
+  return games
+    .filter((g) => !g.done && !g.live)
+    .map((g) => {
+      const left = g.goal ? Math.max(0, g.goal * 3600 - g.elapsed) : Infinity;
+      const avg = g.sessions.length ? g.elapsed / g.sessions.length : 0;
+      const fit = left > 0 && left <= minutes * 60;
+      const diff = avg ? Math.abs(avg - minutes * 60) : minutes * 60;
+      const score = fit ? 1000000 - left : -diff;
+      const why = fit
+        ? Math.ceil(left / 60) + " min to your target"
+        : avg
+          ? "Typical session · " + Math.ceil(avg / 60) + " min"
+          : "Try a new game";
+      return { ...g, score, why };
+    })
+    .sort((a, b) => b.score - a.score);
+}

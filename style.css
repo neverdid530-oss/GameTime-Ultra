@@ -248,3 +248,149 @@ form button.primary {
 [role="alert"] {
   color: salmon;
 }
+aside {
+  z-index: 10;
+  font-size: 14px;
+}
+select,
+.choice,
+.counter {
+  color: #dce4f1;
+  background: #151c28;
+  border: 1px solid #303b50;
+  padding: 9px;
+  border-radius: 10px;
+}
+select {
+  max-width: 205px;
+}
+.counter {
+  margin: -12px 0 26px;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.counter svg,
+.choice {
+  color: var(--accent);
+}
+button:disabled {
+  opacity: 0.46;
+  cursor: default;
+}
+.game,
+.progress {
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  min-width: 0;
+}
+.game img,
+.game i {
+  width: 43px;
+  min-width: 43px;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.progress {
+  display: block;
+  font-size: 12px;
+  color: #b4c0d7;
+}
+.progress .bar {
+  margin-top: 8px;
+}
+form {
+  max-height: 92vh;
+  overflow: auto;
+}
+.details {
+  width: 480px;
+}
+.details .line input {
+  margin: 0;
+  min-width: 0;
+}
+.details label {
+  padding: 10px;
+}
+.details input[type="checkbox"] {
+  width: auto;
+}
+.details .line button {
+  white-space: nowrap;
+}
+input[type="color"] {
+  height: 50px;
+  padding: 4px;
+}
+.covers {
+  display: flex;
+  overflow: auto;
+  gap: 8px;
+  margin: 12px 0;
+}
+.covers button {
+  padding: 3px;
+  border: 2px solid transparent;
+}
+.covers button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.covers img {
+  width: 84px;
+  height: 126px;
+  border-radius: 4px;
+}
+.suggest {
+  text-align: center;
+  padding: 24px 0;
+  background: linear-gradient(150deg, #222d44, transparent);
+  margin-bottom: 12px;
+  border-radius: 16px;
+}
+.suggest img {
+  width: 128px;
+  border-radius: 10px;
+  margin-bottom: 15px;
+}
+.hud {
+  user-select: none;
+  cursor: move;
+  width: 100vw;
+  height: 100vh;
+  background: #0b111cda;
+  border: 1px solid #ffffff30;
+  border-radius: 16px;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  padding: 0 13px;
+  gap: 12px;
+}
+.hud > svg,
+.hud b {
+  color: #77efd1;
+  flex-shrink: 0;
+}
+.hud b {
+  margin: 0 0 0 auto;
+}
+.hud button {
+  padding: 4px;
+}
+.hud sub {
+  color: #c4cedf;
+}
+@media (max-width: 980px) {
+  .row {
+    gap: 10px;
+    padding: 10px;
+  }
+  .counter button {
+    padding: 7px;
+  }
+  .counter select {
+    max-width: 160px;
+  }
+}

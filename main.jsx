@@ -1,3 +1,5 @@
+import { Counter, Details, Appearance, Picker, enrich } from "./extras";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
@@ -30,6 +32,10 @@ function duration(t) {
       : Math.floor(t / 3600) + "h " + Math.floor((t % 3600) / 60) + "m";
 }
 function App() {
+  const [details, inspect] = useState(null),
+    [api, setApi] = useState(""),
+    [picker, suggest] = useState(false),
+    [background, setBg] = useState(localStorage.background || "");
   const [games, setGames] = useState([]),
     [range, choose] = useState(1),
     [query, search] = useState(""),
@@ -60,7 +66,7 @@ function App() {
       fail(String(e));
     }
   }
-  const list = stats(games, start(range), Date.now() / 1000);
+  const list = stats(games.map(enrich), start(range), Date.now() / 1000);
   const total = list.reduce((a, b) => a + b.time, 0),
     count = list.reduce((a, b) => a + b.count, 0);
   const rows = list.filter((g) =>
@@ -71,13 +77,22 @@ function App() {
     edit(t);
   }
   return (
-    <main style={{ "--accent": accent }}>
+    <main
+      style={{
+        "--accent": accent,
+        background: background
+          ? "linear-gradient(#090e19a8,#090e19de), url(" +
+            background +
+            ") center / cover fixed"
+          : undefined,
+      }}
+    >
       <header>
         <AudioLines size={30} />
         <strong>
           GameTime <em>Ultra</em>
         </strong>
-        <small>v1.0</small>
+        <small>v1.3</small>
         <div className="spacer" />
         <span className="status">{scan}</span>
         {colors.slice(0, 3).map((c) => (
@@ -93,11 +108,15 @@ function App() {
             }}
           />
         ))}
+        <Appearance {...{ accent, pick, background, setBg }} />
       </header>
       <section>
         <div className="line">
           <h1>Playtime</h1>
           <div className="spacer" />
+          <button className="choice" onClick={() => suggest(true)}>
+            What to play
+          </button>
           <button className="primary" onClick={() => open("")}>
             <Plus size={18} /> Add game
           </button>
@@ -128,6 +147,7 @@ function App() {
             </div>
           ))}
         </article>
+        <Counter games={games} />
         <div className="line">
           <h2>Game library</h2>
           <small>{games.length}</small>
@@ -145,7 +165,7 @@ function App() {
         <div className="table">
           <div className="row head">
             <span>Game</span>
-            <span>Share of playtime</span>
+            <span>HLTB · all time</span>
             <span>Sessions</span>
             <span>Playtime</span>
             <span />
@@ -155,15 +175,23 @@ function App() {
               colors[games.findIndex((x) => x.title === g.title) % 6];
             return (
               <div className="row" key={g.title}>
-                <div className="line">
-                  <i style={{ color }}>
-                    {g.title
-                      .split(/\s+/)
-                      .map((w) => w[0])
-                      .join("")
-                      .slice(0, 2)
-                      .toUpperCase()}
-                  </i>
+                <button
+                  className="line game"
+                  title="Artwork and story estimate"
+                  onClick={() => inspect(g)}
+                >
+                  {g.cover ? (
+                    <img src={g.cover} alt="" />
+                  ) : (
+                    <i style={{ color }}>
+                      {g.title
+                        .split(/\s+/)
+                        .map((w) => w[0])
+                        .join("")
+                        .slice(0, 2)
+                        .toUpperCase()}
+                    </i>
+                  )}
                   <div className="name">
                     <strong>{g.title}</strong>
                     <sub>{g.exe}</sub>
@@ -173,15 +201,29 @@ function App() {
                       <Activity size={18} />
                     </em>
                   )}
-                </div>
-                <div className="bar">
-                  <div
-                    style={{
-                      background: color,
-                      width: (total ? (100 * g.time) / total : 0) + "%",
-                    }}
-                  />
-                </div>
+                </button>
+                <button className="progress" onClick={() => inspect(g)}>
+                  <span>
+                    {g.done
+                      ? "Finished"
+                      : g.goal
+                        ? (g.elapsed / 3600).toFixed(1) + " / " + g.goal + " h"
+                        : "+ Set hours"}
+                  </span>
+                  <div className="bar">
+                    <div
+                      style={{
+                        background: color,
+                        width:
+                          (g.done
+                            ? 100
+                            : g.goal
+                              ? Math.min(100, g.elapsed / 36 / g.goal)
+                              : 0) + "%",
+                      }}
+                    />
+                  </div>
+                </button>
                 <span>{g.count}</span>
                 <strong>{duration(g.time)}</strong>
                 <button
@@ -196,8 +238,8 @@ function App() {
           {!rows.length && <p>{query ? "No matching games." : scan}</p>}
         </div>
         <p>
-          Keep GameTime open while playing. Folder icons let you select a
-          different game executable.
+          Select a game to change its cover or story estimate. F9 adds a death
+          and F10 undoes one with the selected modifiers.
         </p>
       </section>
       {title !== null && (
@@ -229,7 +271,20 @@ function App() {
           </form>
         </aside>
       )}
+      {details && (
+        <Details
+          game={details}
+          api={api}
+          setApi={setApi}
+          close={() => inspect(null)}
+        />
+      )}
+      {picker && <Picker games={list} close={() => suggest(false)} />}
     </main>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+const overlay = getCurrentWindow().label === "overlay";
+if (overlay) document.body.style.background = "transparent";
+createRoot(document.getElementById("root")).render(
+  overlay ? <Counter overlay /> : <App />,
+);

@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod features;
 use rusqlite::{params, Connection};
 use std::{
     collections::{HashMap, HashSet},
@@ -15,6 +16,8 @@ fn err(e: impl std::fmt::Display) -> String {
 struct Tracker {
     db: Connection,
     live: HashMap<String, i64>,
+    pin: Option<String>,
+    warning: String,
     last: i64,
     error: Option<String>,
 }
@@ -29,6 +32,7 @@ impl Tracker {
     fn new(db: Connection) -> ResultStr<Self> {
         db.execute_batch("PRAGMA foreign_keys=ON;
  CREATE TABLE IF NOT EXISTS games(title TEXT PRIMARY KEY,exe TEXT UNIQUE COLLATE NOCASE,path TEXT);
+ CREATE TABLE IF NOT EXISTS deaths(title TEXT PRIMARY KEY REFERENCES games(title),n INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS sessions(id INTEGER PRIMARY KEY,title TEXT REFERENCES games(title),start INTEGER,stop INTEGER);
  CREATE INDEX IF NOT EXISTS game_time ON sessions(title,start);
  INSERT OR IGNORE INTO games VALUES
@@ -41,6 +45,8 @@ impl Tracker {
         Ok(Self {
             db,
             live: HashMap::new(),
+            pin: None,
+            warning: String::new(),
             last: 0,
             error: None,
         })
@@ -131,6 +137,17 @@ async fn add_game(title: String, state: State<'_, Mutex<Tracker>>) -> ResultStr<
 }
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "main" {
+                    window.app_handle().exit(0)
+                } else {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
@@ -187,7 +204,15 @@ fn main() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![dashboard, add_game])
+        .invoke_handler(tauri::generate_handler![
+            dashboard,
+            add_game,
+            features::keys,
+            features::counter,
+            features::hud,
+            features::artwork,
+            features::lookup
+        ])
         .run(tauri::generate_context!())
         .expect("Failed to start GameTime Ultra");
 }
@@ -212,4 +237,27 @@ fn session_boundaries() {
         .unwrap(),
         (3, 15)
     );
+}
+
+#[test]
+fn counter_is_per_game_and_never_negative() {
+    let mut t = Tracker::new(Connection::open_in_memory().unwrap()).unwrap();
+    assert!(t.change(1).is_err());
+    t.live.insert("Elden Ring".into(), 1);
+    t.change(1).unwrap();
+    t.live.insert("Cyberpunk 2077".into(), 2);
+    assert!(t.change(1).is_err());
+    t.pin = Some("Cyberpunk 2077".into());
+    t.change(1).unwrap();
+    t.change(-1).unwrap();
+    t.change(-1).unwrap();
+    let t = Tracker::new(t.db).unwrap();
+    for (title, expected) in [("Cyberpunk 2077", 0), ("Elden Ring", 1)] {
+        assert_eq!(
+            t.db.query_row("SELECT n FROM deaths WHERE title=?", [title], |r| r
+                .get::<_, i32>(0))
+                .unwrap(),
+            expected
+        );
+    }
 }

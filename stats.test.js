@@ -29,3 +29,32 @@ test("clip both ends and skip zero overlaps", () => {
   assert.equal(g.time, 8);
   assert.equal(g.count, 2);
 });
+import { recommend } from "./stats.js";
+const candidate = {
+  title: "A",
+  elapsed: 3600,
+  goal: 1.5,
+  sessions: [[1, 3601]],
+};
+test("prioritize achievable goals", () =>
+  assert.equal(
+    recommend([{ ...candidate, title: "B", goal: 9 }, candidate], 30)[0].title,
+    "A",
+  ));
+test("exclude finished and running games", () =>
+  assert.equal(
+    recommend(
+      [
+        { ...candidate, done: true },
+        { ...candidate, live: true },
+      ],
+      60,
+    ).length,
+    0,
+  ));
+test("prefer a session fitting the budget", () =>
+  assert.equal(
+    recommend([candidate, { ...candidate, title: "B", elapsed: 900 }], 15)[0]
+      .title,
+    "B",
+  ));
