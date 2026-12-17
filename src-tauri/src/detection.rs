@@ -647,3 +647,56 @@ mod tests {
         assert!(report(&t).unwrap().entries.is_empty());
     }
 }
+
+// Only switch to a visible window belonging to the tracked executable.
+// Never relaunch the program if Windows rejects foreground activation.
+#[tauri::command]
+pub async fn return_game(state:State<'_,Mutex<Tracker>>,title:String)->ResultStr<()>{
+    let rule={
+        let t=state.lock().map_err(err)?;
+        if !t.detected.contains(&title){return Err("This game has stopped.".into())}
+        rules(&t.db)?.into_iter().find(|r|r.title==title && !r.app && !r.archived)
+            .ok_or("No tracked game")?
+    };
+    tauri::async_runtime::spawn_blocking(move||focus_game(rule)).await.map_err(err)?
+}
+#[cfg(not(windows))]
+fn focus_game(_:Rule)->ResultStr<()>{Err("Available on Windows".into())}
+
+#[cfg(windows)]
+fn focus_game(rule:Rule)->ResultStr<()>{
+    #[link(name="user32")]
+    extern "system"{
+        fn GetTopWindow(parent:isize)->isize;
+        fn GetWindow(window:isize,cmd:u32)->isize;
+        fn GetWindowThreadProcessId(window:isize,pid:*mut u32)->u32;
+        fn IsWindowVisible(window:isize)->i32;
+        fn IsIconic(window:isize)->i32;
+        fn ShowWindowAsync(window:isize,cmd:i32)->i32;
+        fn SetForegroundWindow(window:isize)->i32;
+    }
+    let mut sys=System::new();
+    sys.refresh_processes_specifics(ProcessesToUpdate::All,true,ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet));
+    let mut pids=HashSet::new();
+    for (pid,p) in sys.processes(){
+        let mut idx=Index::default();
+        idx.insert(&p.name().to_string_lossy(),p.exe().and_then(Path::to_str));
+        if rule.matches(&idx){pids.insert(pid.as_u32());}
+    }
+    // SAFETY: use Windows-provided HWND values and a writable PID slot. Bound
+    // enumeration in case the Z-order changes while we walk the windows.
+    unsafe{
+        let mut w=GetTopWindow(0);
+        for _ in 0..4096{
+            if w==0{break}
+            let mut pid=0;
+            GetWindowThreadProcessId(w,&mut pid);
+            if pids.contains(&pid)&&IsWindowVisible(w)!=0{
+                if IsIconic(w)!=0{ShowWindowAsync(w,9);}
+                if SetForegroundWindow(w)!=0{return Ok(())}
+            }
+            w=GetWindow(w,2);
+        }
+    }
+    Err("Windows could not switch to the game. Use Alt+Tab.".into())
+}

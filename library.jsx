@@ -234,9 +234,20 @@ export function Library({ games, app, controls, settings, change }) {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
+  const [shelf, chooseShelf] = useState("");
+  const shelves = [
+    ...new Set(games.map((g) => g.collection).filter(Boolean)),
+  ].sort();
   const [limit, expand] = useState(72);
-  useEffect(() => expand(72), [query, filter, sort]);
-  const rows = filterLibrary(games, query, filter, sort);
+  useEffect(() => expand(72), [query, filter, sort, shelf]);
+  const rows = filterLibrary(
+    shelf && shelves.includes(shelf)
+      ? games.filter((g) => g.collection === shelf)
+      : games,
+    query,
+    filter,
+    sort,
+  );
   const filters = [
     ["All", null],
     ["Favorites", controls.midnight ? Heart : Star],
@@ -279,6 +290,18 @@ export function Library({ games, app, controls, settings, change }) {
             Add {app ? "app" : "game"}
           </button>
         </div>
+        {shelves.length > 0 && (
+          <select
+            aria-label="Custom shelf"
+            value={shelf}
+            onChange={(e) => chooseShelf(e.target.value)}
+          >
+            <option value="">All shelves</option>
+            {shelves.map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        )}
         <div className="line filters">
           <div className="line categories">
             {filters.map(([f, Icon]) => (

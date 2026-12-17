@@ -53,11 +53,17 @@ export function Hero({ games, controls }) {
         <div className="line wrap">
           <button
             className="primary"
-            disabled={controls.launching[g.title] || g.live}
-            onClick={() => controls.launch(g)}
+            disabled={controls.launching[g.title]}
+            onClick={() =>
+              g.live
+                ? invoke("return_game", { title: g.title }).catch((e) =>
+                    controls.toast(String(e)),
+                  )
+                : controls.launch(g)
+            }
           >
             {g.live
-              ? "Running"
+              ? "Return to game"
               : g.path
                 ? "▷ Continue playing"
                 : "Set launch file"}

@@ -213,6 +213,7 @@ export function Counter({ games, overlay = false, showControls }) {
 }
 export function Details({ game, close, controls }) {
   const [tab, choose] = useState(game.app ? "Artwork" : "General"),
+    [collection, setCollection] = useState(game.collection || ""),
     [info, setInfo] = useState(game.info),
     [goal, hours] = useState(game.goal || ""),
     [done, finish] = useState(!!game.done),
@@ -232,6 +233,7 @@ export function Details({ game, close, controls }) {
                   localStorage.getItem("game:" + game.title) || "{}",
                 ),
                 info,
+                collection: collection.trim(),
                 goal: Number(goal),
                 cover,
                 done,
@@ -284,6 +286,17 @@ export function Details({ game, close, controls }) {
             </button>
           ))}
         </div>
+        {tab === "General" && (
+          <label>
+            Custom shelf{" "}
+            <input
+              placeholder="e.g. Weekend games"
+              value={collection}
+              maxLength={56}
+              onChange={(e) => setCollection(e.target.value)}
+            />
+          </label>
+        )}
         <About
           {...{
             game,

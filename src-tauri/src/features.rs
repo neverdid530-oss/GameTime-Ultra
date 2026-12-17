@@ -174,12 +174,12 @@ pub fn lookup(title: String) -> ResultStr<()> {
 }
 
 #[tauri::command]
-pub fn usage()->ResultStr<(f32,u64)>{
+pub fn usage()->ResultStr<(f32,u64,Option<u32>,Option<f64>)>{
     static METER:std::sync::OnceLock<Mutex<sysinfo::System>>=std::sync::OnceLock::new();
     let mut meter=METER.get_or_init(||Mutex::new(sysinfo::System::new())).lock().map_err(err)?;
     meter.refresh_cpu_usage();
     meter.refresh_memory();
-    Ok((meter.global_cpu_usage(), meter.used_memory()))
+    Ok((meter.global_cpu_usage(), meter.used_memory(),performance::gpu(),performance::fps()))
 }
 
 #[tauri::command]

@@ -17,6 +17,8 @@ const fields = [
   "Clock",
   "CPU / RAM",
   "Mascot",
+  "GPU",
+  "FPS",
 ];
 function preset(i) {
   return {
@@ -31,7 +33,7 @@ function preset(i) {
       [0, 1, 3, 4, 6],
       [0, 1, 2, 3, 6],
       [0, 1, 3, 4],
-      [0, 1, 3, 5],
+      [0, 1, 3, 5, 7, 8],
     ][i].map((n) => fields[n]),
   };
 }
@@ -46,7 +48,7 @@ function profile(title) {
 }
 function Card({ p, name, n, session, total, drag }) {
   const [meter, set] = useState(null);
-  const stats = p.widgets.includes("CPU / RAM");
+  const stats = p.widgets.some((x) => ["GPU", "FPS", "CPU / RAM"].includes(x));
   useEffect(() => {
     if (!stats) return;
     const sample = () => {
@@ -85,6 +87,8 @@ function Card({ p, name, n, session, total, drag }) {
         (meter[1] / 2 ** 30).toFixed(1) +
         " GB"
       : "Sampling…",
+    GPU: meter?.[2] == null ? "GPU —" : "GPU " + meter[2] + "%",
+    FPS: meter?.[3] == null ? "FPS —" : Math.round(meter[3]) + " FPS",
     Mascot: <Cat size={23} />,
   };
   return (
@@ -203,6 +207,34 @@ export function Studio({ overlay, hud, games = [], ...data }) {
           </label>
         ))}
       </div>
+      {(p.widgets.includes("FPS") || p.widgets.includes("GPU")) && (
+        <div className="flow">
+          <small>
+            GPU reads the first NVIDIA adapter. FPS needs a live single-game
+            PresentMon CSV. A dash means no fresh data.
+          </small>
+          <div className="line wrap">
+            {[false, true].map((clear) => (
+              <button
+                key={String(clear)}
+                onClick={() =>
+                  invoke("capture", { clear })
+                    .then((on) =>
+                      msg(
+                        on
+                          ? "PresentMon file linked for this run"
+                          : "No capture linked",
+                      ),
+                    )
+                    .catch((e) => msg(String(e)))
+                }
+              >
+                {clear ? "Disconnect CSV" : "Link PresentMon CSV"}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <small>
         Drag widget labels to reorder. Drag the visible overlay to reposition
         it.

@@ -26,7 +26,7 @@ import {
 import { achievements, milestoneSummary } from "./milestones";
 import { Art } from "./library";
 import { formatDate, playtime, hidden } from "./display";
-import { spending } from "./companion-model";
+
 import { period } from "./companion-model";
 import { summarize } from "./history-model";
 
@@ -411,7 +411,7 @@ function Passport({ games, controls, refresh }) {
       g.title.toLowerCase().includes(search.toLowerCase()),
   );
   const g = games.find((g) => g.title === chosen);
-  const purchases = JSON.parse(localStorage.getItem("purchases.v1") || "[]");
+
   function save(e) {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(e.currentTarget)),
@@ -447,19 +447,6 @@ function Passport({ games, controls, refresh }) {
               {playtime(g.elapsed)} · {g.sessions.length} sessions · {g.deaths}{" "}
               deaths
             </p>
-            {(() => {
-              const cost = spending(purchases, g.title, "").total / 100;
-              return (
-                <b>
-                  RM {cost.toFixed(2)} spent{" "}
-                  {cost > 0 && g.elapsed && !hidden()
-                    ? " · RM " +
-                      ((cost * 3600) / g.elapsed).toFixed(2) +
-                      "/hour"
-                    : ""}
-                </b>
-              );
-            })()}
           </div>
         </div>
         <div className="cpForm">
@@ -767,7 +754,13 @@ function Profile({ games, s, now, change, go, pick }) {
 }
 export function PlayerHub(props) {
   const [tab, pick] = useState("Profile");
-  const View = { Profile, Collection:Passport, Memories, Desktop, Backups: Backup }[tab];
+  const View = {
+    Profile,
+    Collection: Passport,
+    Memories,
+    Desktop,
+    Backups: Backup,
+  }[tab];
   return (
     <div className="companion vHub">
       <div className="line wrap vTabs">
