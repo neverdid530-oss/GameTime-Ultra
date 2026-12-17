@@ -111,8 +111,10 @@ function GridSearch({ target, library, select, api, controls }) {
             value={kind}
             onChange={(e) => {
               mode(e.target.value);
+              next(0);
               display(null);
               pick("");
+              notify("");
             }}
           >
             {["cover", "banner", "logo", "icon"].map((x) => (
@@ -128,8 +130,10 @@ function GridSearch({ target, library, select, api, controls }) {
                 disabled={busy}
                 onChange={(e) => {
                   query(e.target.value);
+                  next(0);
                   display(null);
                   pick("");
+                  notify("");
                 }}
               />
             </label>
