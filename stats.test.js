@@ -202,3 +202,23 @@ test("formatting settings mask durations without modifying tracked time", () => 
   setDisplay({});
   assert.equal(playtime(91800, game), "25h 30m");
 });
+
+import { GOLD, MIDNIGHT, PINK, themeDefaults, themePalette } from "./themes.js";
+test("Midnight Kawaii starts on a fresh install while older profiles keep their fallback", () => {
+  assert.equal(themeDefaults({}), MIDNIGHT);
+  assert.equal(themeDefaults({ preferences: "{}" }), "Dark");
+  assert.equal(themeDefaults({ background: "data:image/webp" }), "Dusk");
+  assert.equal(themeDefaults({ accent: "#ae4816" }), "Dusk");
+});
+test("Midnight color and image are independent of the legacy themes", () => {
+  const night = themePalette(MIDNIGHT);
+  assert.equal(night.defaultAccent, PINK);
+  for (const theme of ["Dark", "Light", "Dusk"]) {
+    const other = themePalette(theme);
+    assert.equal(other.defaultAccent, GOLD);
+    assert.notEqual(night.accentKey, other.accentKey);
+    assert.notEqual(night.wallpaperKey, other.wallpaperKey);
+    assert.equal(other.accentKey, "accent");
+    assert.equal(other.wallpaperKey, "background");
+  }
+});

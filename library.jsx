@@ -5,6 +5,7 @@ import {
   LayoutGrid,
   List,
   Star,
+  Heart,
   Clock3,
   Play,
   Ellipsis,
@@ -122,6 +123,7 @@ export function GameCard({ game: g, controls }) {
     : !g.path
       ? "Choose an executable to launch " + g.title
       : "Launch " + g.title;
+  const FavoriteIcon = controls.midnight ? Heart : Star;
   const toggleFavorite = () => pref(g, "favorite", !g.favorite);
   return (
     <div className="entry">
@@ -157,7 +159,7 @@ export function GameCard({ game: g, controls }) {
         onClick={toggleFavorite}
         className="favorite"
       >
-        <Star size={17} fill={g.favorite ? "currentColor" : "none"} />
+        <FavoriteIcon size={17} fill={g.favorite ? "currentColor" : "none"} />
       </button>
       <div className="extra">
         {g.app ? <small>{g.exe}</small> : <Progress game={g} />}
@@ -226,7 +228,7 @@ export function Library({ games, app, controls, settings, change }) {
   const rows = filterLibrary(games, query, filter, sort);
   const filters = [
     ["All", null],
-    ["Favorites", Star],
+    ["Favorites", controls.midnight ? Heart : Star],
     ["Running", Activity],
     [app ? "Not used" : "Not played", Hourglass],
     ...(app ? [] : [["Finished", CheckCircle2]]),

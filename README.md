@@ -1,4 +1,4 @@
-# GameTime Ultra • v1.6.0
+# GameTime Ultra • v1.7.0
 
 Windows x64 playtime tracker built with React, Tauri 2, Rust and bundled SQLite.
 
@@ -6,7 +6,16 @@ Windows x64 playtime tracker built with React, Tauri 2, Rust and bundled SQLite.
 
 Extract the entire Windows ZIP into one folder. Keep WebView2Loader.dll beside gametime-ultra.exe. Double-click the EXE. Windows 10/11 x64 and Microsoft Edge WebView2 Runtime required. This build is unsigned. Keep one instance open or minimized while you play. Closing the window stops tracking.
 
-Close older versions before upgrading. Version 1.6 reuses your existing GameTime database. No import is required. Back up your existing database before upgrading.
+Close older versions before upgrading. Version 1.7 reuses your existing GameTime database. No import is required. Back up your existing database before upgrading.
+
+## New in v1.7
+
+Choose **Appearance → Theme → Midnight Kawaii** for a violet sky, a sleeping cat on the moon, pink controls, heart-shaped favorites and Nunito typography. The theme is the default on fresh installs. Upgrading preserves saved themes, playtime, favorites and artwork.
+
+- The heart on a poster and the Favorites filter use the same favorites as the other themes. Hover over a card to see its glow.
+- Midnight Kawaii stores its own accent and custom wallpaper. Clear its wallpaper to see the original night sky. Reset the accent to restore pink. Wallpaper dimming is shared across themes.
+- Star animations finish after the opening moments. The interface respects reduced motion for hover and sparkle effects.
+- The theme and its illustrations work offline.
 
 ## New in v1.6
 
@@ -72,4 +81,4 @@ Click a game and use Look up to open HowLongToBeat in your browser. Enter main-s
 
 What to play prioritizes games whose estimated remaining time fits your budget and then typical session lengths close to it. Finished and running games are omitted. Another pick cycles through the ranked results. The starter list is included even if those games aren't installed.
 
-The Inter and Space Grotesk font licenses are included in public/. The portable ZIP also includes copies of both licenses.
+The Nunito, Inter and Space Grotesk font licenses are included in public/. The portable ZIP also includes copies of the licenses.

@@ -9,6 +9,7 @@ import {
   Info,
   Image,
   Moon,
+  Heart,
   Sun,
   Stars,
   RotateCcw,
@@ -16,6 +17,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { clock, formatDate, number, navLabel } from "./display";
+import { MIDNIGHT, PINK } from "./themes";
 import { resizePhoto } from "./pages";
 
 function Options({ label, value, choices, set }) {
@@ -96,7 +98,7 @@ const groups = [
   [
     "Appearance",
     Palette,
-    "theme light dark wallpaper background font text color menu content size poster quality dimming",
+    "theme light dark dusk midnight kawaii pink wallpaper background font text color menu content size poster quality dimming",
   ],
   ["Shortcuts", Keyboard, "hotkeys keyboard counter overlay search"],
   ["Archive", Archive, "library restore hidden games"],
@@ -106,6 +108,7 @@ export function Preferences({
   settings: s,
   change,
   accent,
+  defaultAccent,
   pick,
   background,
   setBg,
@@ -137,12 +140,15 @@ export function Preferences({
   const set = (key) => (value) => change(key, value);
   const sizes = [90, 100, 110, 120, 130];
   function color(c) {
-    localStorage.accent = c;
-    pick(c);
+    try {
+      pick(c);
+      fail("");
+    } catch {
+      fail("Could not save color. Free up some local storage.");
+    }
   }
   function save(value) {
     try {
-      localStorage.background = value;
       setBg(value);
       fail("");
     } catch {
@@ -300,19 +306,31 @@ export function Preferences({
             )}
             {name === "Appearance" && (
               <>
-                <Row name="Theme" desc="Choose a look for the whole app.">
+                <Row
+                  name="Theme"
+                  desc={
+                    s.theme === MIDNIGHT
+                      ? "Midnight Kawaii keeps its own accent color and wallpaper."
+                      : "Choose a look for the whole app."
+                  }
+                >
                   <div className="themeChoices">
                     {[
                       ["Dark", Moon],
                       ["Light", Sun],
                       ["Dusk", Stars],
+                      [MIDNIGHT, Heart],
                     ].map(([label, I]) => (
                       <button
                         key={label}
                         onClick={() => change("theme", label)}
                         aria-pressed={s.theme === label}
                       >
-                        <div className={"mini " + label}>
+                        <div
+                          className={
+                            "mini " + (label === MIDNIGHT ? "night" : label)
+                          }
+                        >
                           <i />
                           <b />
                         </div>
@@ -334,6 +352,7 @@ export function Preferences({
                       "#ff8d45",
                       "#ff667b",
                       "#ff429e",
+                      PINK,
                       "#ad8aff",
                       "#669dff",
                       "#37c9c0",
@@ -358,7 +377,7 @@ export function Preferences({
                     <button
                       className="reset"
                       title="Reset accent"
-                      onClick={() => color("#efbf60")}
+                      onClick={() => color(defaultAccent)}
                     >
                       <RotateCcw />
                     </button>
@@ -496,7 +515,7 @@ export function Preferences({
                   name="GameTime Ultra"
                   desc="Windows desktop · Tauri, React and SQLite"
                 >
-                  <b>v1.6.0</b>
+                  <b>v1.7.0</b>
                 </Row>
                 <Row
                   name="Database backup"

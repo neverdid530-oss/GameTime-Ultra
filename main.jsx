@@ -29,6 +29,9 @@ import { setDisplay, navLabel } from "./display";
 import { ranges, start, stats } from "./stats";
 import "./style.css";
 import "./upgrade.css";
+import { NightSky, NightLogo, NightCharm } from "./NightSky";
+import { themeDefaults, themePalette } from "./themes";
+import "./midnight.css";
 const sections = [
   ["Overview", LayoutDashboard],
   ["Games", Gamepad2],
@@ -45,7 +48,7 @@ const sections = [
 ];
 const defaults = {
   home: "Games",
-  theme: localStorage.accent || localStorage.background ? "Dusk" : "Dark",
+  theme: themeDefaults(localStorage),
   text: 100,
   menu: 100,
   content: 100,
@@ -76,9 +79,22 @@ function App() {
     [scan, status] = useState("Connecting"),
     [notice, alert] = useState(""),
     [launching, busy] = useState({}),
-    [api, setApi] = useState(""),
-    [background, setBg] = useState(localStorage.background || ""),
-    [accent, pick] = useState(localStorage.accent || "#efbf60");
+    [api, setApi] = useState("");
+  const { midnight, defaultAccent, accentKey, wallpaperKey } = themePalette(
+    settings.theme,
+  );
+  const accent = localStorage.getItem(accentKey) || defaultAccent;
+  const background = useMemo(
+    () => localStorage.getItem(wallpaperKey) || "",
+    [wallpaperKey, rev],
+  );
+  function customize(key, value) {
+    if (value) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
+    bump((n) => n + 1);
+  }
+  const pick = (value) => customize(accentKey, value);
+  const setBg = (value) => customize(wallpaperKey, value);
   setDisplay(settings);
   const timer = useRef(null),
     seq = useRef(0),
@@ -202,6 +218,7 @@ function App() {
     }
   }
   const controls = {
+    midnight,
     modal,
     toast,
     reload: load,
@@ -249,7 +266,7 @@ function App() {
         "--menu": settings.menu / 100,
         "--scale": settings.content / 100,
         "--accent": accent,
-        "--ink": light > 0.36 ? "#160f23" : "white",
+        "--ink": light > (midnight ? 0.2 : 0.36) ? "#160f23" : "white",
         "--bright":
           settings.theme === "Light"
             ? "color-mix(in srgb,var(--accent),black 48%)"
@@ -263,15 +280,20 @@ function App() {
         className="wall"
         style={background ? { backgroundImage: "url(" + background + ")" } : {}}
       />
+      {midnight && !background && <NightSky />}
       <div className="rail">
         <div className="brand">
           <div className="brandIcon">
-            <Gamepad2 size={26} strokeWidth={2.2} />
+            {midnight ? (
+              <NightLogo />
+            ) : (
+              <Gamepad2 size={26} strokeWidth={2.2} />
+            )}
           </div>
           <div>
             GameTime
             <small>
-              ULTRA <span>v1.6</span>
+              ULTRA <span>v1.7</span>
             </small>
           </div>
         </div>
@@ -316,7 +338,10 @@ function App() {
       <div className="workspace">
         <div className="content">
           <header>
-            <h1>{navLabel(page)}</h1>
+            <h1>
+              {navLabel(page)}
+              {midnight && <NightCharm />}
+            </h1>
             <div className="spacer" />
             {(analytics || page === "Games" || isApp) && (
               <nav>
@@ -381,6 +406,7 @@ function App() {
                 settings,
                 change,
                 accent,
+                defaultAccent,
                 pick,
                 background,
                 setBg,
