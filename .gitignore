@@ -4,3 +4,11 @@ target/
 src-tauri/gen/
 *.sqlite*
 *.log
+.DS_Store
+.env*
+src-tauri/icons/*
+!src-tauri/icons/32x32.png
+!src-tauri/icons/128x128.png
+!src-tauri/icons/icon.ico
+!src-tauri/icons/icon.png
+public/art/

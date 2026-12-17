@@ -1,3 +1,5 @@
 fn main() {
-    tauri_build::build()
+    if std::env::var("CARGO_CFG_TARGET_OS").unwrap() == "windows" {
+        tauri_build::build()
+    }
 }

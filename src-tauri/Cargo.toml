@@ -1,21 +1,26 @@
 [package]
-name = "gametime-ultra"
+name = "playtrace"
 version = "1.0.0"
 edition = "2021"
-
-[build-dependencies]
-tauri-build = "2"
+description = "Local playtime tracker for Windows"
 
 [dependencies]
-tauri = "2"
+rusqlite = { version = "0.37", features = ["bundled"] }
+sysinfo = { version = "0.37", default-features = false, features = ["system"] }
 serde = { version = "1", features = ["derive"] }
-rusqlite = { version = "0.32", features = ["bundled"] }
-sysinfo = "0.33"
-rfd = "0.15"
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]
 
 [profile.release]
-opt-level = 1
 strip = true
+opt-level = "s"
