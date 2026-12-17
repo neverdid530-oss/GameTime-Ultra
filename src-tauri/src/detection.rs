@@ -208,6 +208,14 @@ impl Discovery {
         let mode=db.query_row("SELECT mode FROM discovery_settings WHERE id=1",[],|r|r.get(0)).map_err(err)?;
         Ok(Self{mode,..Default::default()})
     }
+    // Called after committing a manual link and removing its pending suggestion.
+    pub(crate) fn stop_review(&mut self, path: &str) {
+        let key = windows_path(path);
+        self.reviewing.remove(&key);
+        if self.probe.as_ref().is_some_and(|(p, _)| *p == key) {
+            self.probe = None;
+        }
+    }
     pub fn reset(&mut self) {
         self.probe=None;
         self.reviewing.clear();
@@ -288,7 +296,7 @@ pub fn set_override(t:&mut Tracker,title:&str,exe:&str,path:Option<&str>)->Resul
       ON CONFLICT(title) DO UPDATE SET exe=excluded.exe,path=excluded.path",params![title,exe,path]).map_err(err)?;
     if let Some(p)=path {
         t.db.execute("DELETE FROM found_games WHERE key=? AND state='review'",[windows_path(p)]).map_err(err)?;
-        t.discovery.reviewing.remove(&windows_path(p));
+        t.discovery.stop_review(p);
     }
     t.live.remove(title);
     t.detected.remove(title);

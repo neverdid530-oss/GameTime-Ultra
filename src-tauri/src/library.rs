@@ -66,7 +66,9 @@ pub fn save_program(
     tx.execute("INSERT INTO games VALUES(?,?,?) ON CONFLICT(title) DO UPDATE SET exe=excluded.exe,path=excluded.path",params![name,file_key,path]).map_err(|e|if e.to_string().contains("UNIQUE"){"This executable name is already tracked. Check your library or archived titles.".into()}else{err(e)})?;
     tx.execute("INSERT INTO preferences(title,app) VALUES(?,?) ON CONFLICT(title) DO UPDATE SET app=excluded.app",params![name,app_kind]).map_err(err)?;
     tx.commit().map_err(err)?;
-    if let Some(p)=&path { t.discovery.reviewing.remove(&windows_path(p)); }
+    if let Some(p) = &path {
+        t.discovery.stop_review(p);
+    }
     t.live.remove(name);
     t.detected.remove(name);
     Ok(())
