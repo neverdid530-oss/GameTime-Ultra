@@ -1,6 +1,8 @@
+import { Integration } from "./SteamGrid";
 import React, { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
+  Database,
   Settings2,
   Palette,
   Search,
@@ -101,10 +103,13 @@ const groups = [
     "theme transparency motion dynamic light dark dusk midnight kawaii pink wallpaper background font text color menu content size poster quality dimming",
   ],
   ["Shortcuts", Keyboard, "hotkeys keyboard counter overlay search"],
+  ["SteamGridDB", Image, "artwork covers banner icon logo api key"],
+  ["IGDB", Database, "metadata screenshots twitch client id access token"],
   ["Archive", Archive, "library restore hidden games"],
   ["About", Info, "version data storage database backup"],
 ];
 export function Preferences({
+  tab, choose, integrations,
   settings: s,
   change,
   accent,
@@ -119,14 +124,9 @@ export function Preferences({
   sections,
 }) {
   const [presetName, setPreset] = useState("");
-  const [tab, choose] = useState(
-      page === "Appearance" ? "Appearance" : "General",
-    ),
-    [term, search] = useState(""),
+  const [term, search] = useState(""),
     [error, fail] = useState("");
   useEffect(() => {
-    if (page === "Appearance") choose("Appearance");
-    else if (tab === "Appearance") choose("General");
     search("");
   }, [page]);
   const tabs = groups.filter(([name, , keywords]) =>
@@ -195,7 +195,7 @@ export function Preferences({
             aria-pressed={name === label}
             onClick={() => {
               if (page === "Appearance" && label !== "Appearance") {
-                go("Settings");
+                go("Settings", label);
               }
               choose(label);
               search("");
@@ -224,6 +224,8 @@ export function Preferences({
                     Appearance:
                       "Personalize colors, typography and interface size.",
                     Shortcuts: "Quick access and the global death counter.",
+                    SteamGridDB: "Manage artwork and automatic downloads.",
+                    IGDB: "Connect IGDB for game details and screenshots.",
                     Archive: "Restore titles with their playtime intact.",
                     About: "Version and local data.",
                   }[name]
@@ -231,7 +233,10 @@ export function Preferences({
               </small>
             </div>
           </div>
-          <div className="panel settingList">
+          {(name === "SteamGridDB" || name === "IGDB") && (
+            <Integration service={name} {...integrations} settings={s} change={change} controls={controls} />
+          )}
+          <div className="panel settingList" hidden={name === "SteamGridDB" || name === "IGDB"}>
             {name === "General" && (
               <>
                 <Startup />

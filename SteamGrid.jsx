@@ -3,17 +3,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { KeyRound, ExternalLink, Search, Check, Images, X } from "lucide-react";
 import { Art } from "./library";
 
-export function SteamGrid({ library, api, setApi, initial, controls }) {
+function SteamGrid({ library, api, initial, controls }) {
   const [selected, select] = useState(initial);
   const target = library.find((g) => g.title === selected) || library[0];
-  const [error, fail] = useState("");
   return (
     <div className="gridPage flow">
-      {!api && (
-        <button onClick={() => controls.go("Settings")}>
-          Configure SteamGridDB in Settings
-        </button>
-      )}{" "}
       {target ? (
         <GridSearch
           key={target.title}
@@ -202,7 +196,8 @@ function GridSearch({ target, library, select, api, controls }) {
   );
 }
 
-export function Keys({
+export function Integration({
+  service, library, initial, controls,
   api,
   setApi,
   credentials,
@@ -211,9 +206,8 @@ export function Keys({
   change,
 }) {
   const [error, fail] = useState("");
-  return (
-    <div className="flow">
-      {" "}
+  if (service === "SteamGridDB") return (
+    <div className="gridPage flow">
       <div className="panel keyPanel">
         <div className="line">
           <KeyRound size={18} />
@@ -260,8 +254,12 @@ export function Keys({
         </div>
         {error && <p role="alert">{error}</p>}
       </div>
+      <SteamGrid {...{ library, api, initial, controls }} />
+    </div>
+  );
+  return (
       <section className="panel flow">
-        <h2>IGDB metadata</h2>
+        <h3>IGDB credentials</h3>
         <p>
           Use a Twitch client ID and matching app access token. Credentials stay
           in memory until exit.
@@ -272,6 +270,7 @@ export function Keys({
               key={k}
               autoComplete="off"
               type="password"
+              aria-label={k === "client" ? "Client ID" : "App access token"}
               placeholder={k === "client" ? "Client ID" : "App access token"}
               value={credentials[k]}
               onChange={(e) =>
@@ -281,7 +280,6 @@ export function Keys({
           ))}
         </div>
       </section>
-    </div>
   );
 }
 

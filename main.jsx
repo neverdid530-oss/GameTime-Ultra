@@ -1,7 +1,7 @@
 import { ProcessTable, ProcessDialog } from "./Processes";
 import { Hero, Wellbeing } from "./Ultimate.jsx";
-import { SteamGrid, Keys, useAutoArt } from "./SteamGrid";
-import { ListTree, Images, Radar } from "lucide-react";
+import { useAutoArt } from "./SteamGrid";
+import { ListTree, Radar } from "lucide-react";
 import React, { useEffect, useState, useRef, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -59,7 +59,6 @@ const sections = [
   ["Achievements", Trophy],
   ["Launcher accounts", Users],
   ["Appearance", Palette],
-  ["SteamGridDB", Images],
   ["Overlay", PanelsTopLeft],
   ["Settings", Settings2],
 ];
@@ -92,11 +91,12 @@ function App() {
       ...JSON.parse(localStorage.preferences || "{}"),
     })),
     [page, navigate] = useState(
-      settings.home === "Spending" ? "Overview" : settings.home,
+      settings.home === "SteamGridDB" ? "Settings" : settings.home === "Spending" ? "Overview" : settings.home,
     ),
     [items, update] = useState([]),
     [suggestions, setSuggestions] = useState(0),
     [popup, modal] = useState(null),
+    [settingsTab, setSettingsTab] = useState(settings.home === "SteamGridDB" ? "SteamGridDB" : "General"),
     [artTitle, setArtTitle] = useState(""),
     [rev, bump] = useState(0),
     [paused, pause] = useState(false),
@@ -157,7 +157,8 @@ function App() {
       toast(e);
     }
   }
-  function go(to) {
+  function go(to, tab = "General") {
+    if (to === "Settings") setSettingsTab(tab);
     setHistory("");
     alert("");
     navigate(to);
@@ -292,7 +293,7 @@ function App() {
     launching,
     grid(g) {
       setArtTitle(g.title);
-      go("SteamGridDB");
+      go("Settings", "SteamGridDB");
     },
     artSaved(g) {
       bump((v) => v + 1);
@@ -456,18 +457,6 @@ function App() {
           )}
           {page === "Games" && <Hero games={games} controls={controls} />}
           {page === "Overview" && <Wellbeing games={visible} now={to} />}
-          {page === "Settings" && (
-            <Keys
-              {...{
-                api,
-                setApi,
-                credentials,
-                setCredentials,
-                settings,
-                change,
-              }}
-            />
-          )}
           {(page === "Games" || isApp) && (
             <Library
               key={page + rev}
@@ -492,15 +481,6 @@ function App() {
               />
             </>
           )}
-          {page === "SteamGridDB" && (
-            <SteamGrid
-              library={visible}
-              api={api}
-              setApi={setApi}
-              initial={artTitle}
-              controls={controls}
-            />
-          )}
           {page === "Achievements" && (
             <Achievements games={list} settings={settings} change={change} />
           )}
@@ -509,6 +489,9 @@ function App() {
           )}
           {["Appearance", "Settings"].includes(page) && (
             <Preferences
+              tab={page === "Appearance" ? "Appearance" : settingsTab}
+              choose={setSettingsTab}
+              integrations={{ api, setApi, credentials, setCredentials, library: visible, initial: artTitle }}
               {...{
                 settings,
                 change,
