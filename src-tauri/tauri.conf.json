@@ -25,6 +25,7 @@
         "transparent": true,
         "decorations": false,
         "shadow": false,
+        "focusable": false,
         "resizable": false,
         "alwaysOnTop": true,
         "skipTaskbar": true,

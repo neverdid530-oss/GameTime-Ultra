@@ -28,3 +28,7 @@ main .shotZoom{position:fixed;inset:0;background:#090618ee;width:100%;height:100
 main[data-neko="Neko Cloud"]{background:radial-gradient(ellipse at right top,#ffe5fa,#ebe9ff 58%,#d8f2ff)}
 main[data-neko^="Neko"] header h1:after{content:"　ฅ^•ﻌ•^ฅ";color:var(--bright);font-size:.6em}
 .grid .entry{content-visibility:auto;contain-intrinsic-size:auto 340px}
+.cinema>.art{position:absolute;inset:0 0 0 auto;width:64%;height:100%;z-index:-2;aspect-ratio:auto}
+.cinema>.art .tile{top:50%;transform:translateY(-42%)}
+.cinema>.art img{object-position:center 30%}
+.cinema .art .blank{font-size:5em}

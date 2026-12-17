@@ -101,7 +101,7 @@ function App() {
     [scan, status] = useState("Connecting"),
     [notice, alert] = useState(""),
     [launching, busy] = useState({}),
-    [credentials,setCredentials]=useState({client:"",token:""}),[api, setApi] = useState("");
+    [historyTitle,setHistory]=useState(""),[credentials,setCredentials]=useState({client:"",token:""}),[api, setApi] = useState("");
   const { midnight, defaultAccent, accentKey, wallpaperKey } = themePalette(
     settings.theme,
   );
@@ -152,7 +152,7 @@ function App() {
       toast(e);
     }
   }
-  function go(to) {
+  function go(to) {setHistory("");
     alert("");
     navigate(to);
     modal(null);
@@ -270,7 +270,7 @@ function App() {
       toast(e);
     }
   }
-  const controls = {go,credentials,
+  const controls = {go,credentials,history(title){go("History");setHistory(title)},
     midnight,
     save,
     modal,
@@ -516,7 +516,7 @@ function App() {
               paused={paused}
             />
           )}
-          {page === "History" && <HistoryView library={visible} now={to} />}
+          {page === "History" && <HistoryView initial={historyTitle} library={visible} now={to} />}
           {["Insights", "Overview"].includes(page) && (
             <Insights
               {...{ games, from, to, controls, go }}

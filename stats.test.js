@@ -154,13 +154,13 @@ test("default titles and units", () => {
 import { achievements, milestoneSummary } from "./milestones.js";
 import { setDisplay, playtime, navLabel, clock, number } from "./display.js";
 
-test("29 tracker milestones, 7 per game, archived game history and no apps", () => {
+test("35 tracker milestones, 7 per game, archived game history and no apps", () => {
   const { milestones, ladders } = achievements([
     { title: "A", archived: true, sessions: [[10, 3610]] },
     { title: "B", sessions: [] },
     { title: "Browser", app: true, sessions: [[0, 72000]] },
   ]);
-  assert.equal(milestoneSummary(milestones).total, 29);
+  assert.equal(milestoneSummary(milestones).total, 35);
   assert.equal(milestoneSummary(ladders).total, 14);
   assert.equal(milestones[0].value, 1);
   assert.equal(milestones[2].value, 1);
@@ -443,3 +443,13 @@ test("backup rollback protects spending if restoring settings fails", () => {
   undo();
   assert.equal(s["purchases.v1"], "[1]");
 });
+import {activity} from './ultimate.js'
+test('overview clips overlap and nested intervals once',()=>{
+ assert.equal(activity([{sessions:[[0,12],[20,40]]},{sessions:[[6,18],[9,10]]}],5,30),23)
+})
+test('streak crosses midnight and resets on missing day',()=>{
+ const day=n=>+new Date(2026,2,n)/1000
+ const {milestones}=achievements([{title:'X',sessions:[[day(1)+9,day(4)],[day(5),day(6)]]}],new Date(2026,2,10))
+ assert.equal(milestones.at(-1).value,3)
+ assert.equal(milestones.at(-1).levels[0].at,day(3))
+})

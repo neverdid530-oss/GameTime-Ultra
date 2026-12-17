@@ -63,7 +63,26 @@ export function achievements(games, now = new Date()) {
     .map((s) => ({ ...s, begin: Math.max(start, s.begin) }));
   const sessions = [1, 10, 25, 50, 100, 250, 500, 1000],
     titles = [1, 3, 5, 10, 25, 50, 100, 200];
-  const milestones = [
+  const days=new Map()
+ for(const {begin,end} of log){
+   let cursor=begin
+   while(cursor<end){
+    const d=new Date(cursor*1000)
+    const day=Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000
+    if(!days.has(day))days.set(day,cursor)
+    cursor=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime()/1000
+    if(!Number.isFinite(cursor))break
+   }
+ }
+ const goals=[3,7,14,30,60,100],unlocks=[]
+ let previous=-2,best=0,streak=0
+ for(const [day,time] of days){
+   streak=day===previous+1?streak+1:1
+   previous=day
+   best=Math.max(best,streak)
+   if(goals[unlocks.length]===streak)unlocks.push(time)
+ }
+ const milestones = [
     timed(
       "Lifetime playtime",
       "lifetime",
@@ -87,6 +106,7 @@ export function achievements(games, now = new Date()) {
       starts.length,
       "",
     ),
+makeRow("Best gaming streak","streak",goals,unlocks,best," days"),
   ];
   return {
     milestones,

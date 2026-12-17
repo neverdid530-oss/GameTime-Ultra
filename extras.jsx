@@ -34,7 +34,9 @@ export function Counter({ games, overlay = false, showControls }) {
     [pin, select] = useState(""),
     [visible, show] = useState(false),
     [error, fail] = useState("");
-  const update = (delta = 0, pin = null) =>
+  const [automatic,auto]=useState(localStorage.autoHud==="true")
+ useEffect(()=>{if(!overlay)invoke("hud",{action:automatic?"auto":"manual"}).catch(e=>fail(String(e)))},[automatic])
+ const update = (delta = 0, pin = null) =>
     invoke("counter", { delta, pin })
       .then(set)
       .catch((e) => fail(String(e)));
@@ -134,6 +136,7 @@ export function Counter({ games, overlay = false, showControls }) {
       </div>
       <div className="panel">
         <h2>Always-on-top overlay</h2>
+ <label><input type="checkbox" checked={automatic} onChange={e=>{localStorage.autoHud=String(e.target.checked);auto(e.target.checked)}}/> Follow the active game automatically</label>
         <p>
           Drag the translucent counter to position it. Use windowed or
           borderless mode for the best visibility.

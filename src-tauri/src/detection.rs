@@ -125,7 +125,9 @@ fn inspect(raw: &str, launched:bool) -> Option<Candidate> {
     } else { base };
     let title = title.replace('_'," ").trim().to_owned();
     if title.is_empty() || title.len()>320 {return None}
-    let (reason, strong) = if let Some(tag) = store {
+    let (reason, strong) = if matches!(lower.as_str(),"yuanshen.exe"|"genshinimpact.exe"|"starrail.exe"|"zenlesszonezero.exe") && (vendor.is_some() || launched) {
+        ("Launcher game executable".to_string(),true)
+    } else if let Some(tag) = store {
         let confident = (tag!="Games folder" && folder.is_some()) || engine.is_some() ||
             folder.is_some_and(|f| folded(f)==folded(base) && !generic);
         (tag.to_string(),confident)
@@ -182,13 +184,20 @@ impl Scanner {
                     self.ancestry.insert(pid.as_u32(),(p.start_time(),now));
                 }
             }
+            // Propagate through short-lived launcher helpers independently of process iteration order.
+            for _ in 0..4 {
+            let mut changed=false;
             for (pid,p) in sys.processes(){
+                if self.ancestry.get(&pid.as_u32())==Some(&(p.start_time(),now)){continue}
                 let Some(parent)=p.parent() else {continue};
                 if let Some((start,seen))=self.ancestry.get(&parent.as_u32()).copied(){
                     if start<=p.start_time() && p.start_time()<=seen+5 && sys.process(parent).is_none_or(|a|a.start_time()==start) {
+                        changed=true;
                         self.ancestry.insert(pid.as_u32(),(p.start_time(),now));
                     }
                 }
+            }
+            if !changed {break}
             }
         } else {self.ancestry.clear()}
         for (pid,process) in sys.processes() {

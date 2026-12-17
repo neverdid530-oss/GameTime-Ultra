@@ -17,10 +17,10 @@ const icons = {
   game: Star,
   monthly: CalendarDays,
   games: Gamepad2,
-  sessions: Timer,
+  sessions: Timer,streak:CalendarDays,
 };
 const caption = (l) =>
-  l.kind === "game"
+  l.kind==="streak"?l.goal+" consecutive days":l.kind === "game"
     ? l.title + " · " + number(l.goal) + l.unit
     : l.kind === "sessions"
       ? number(l.goal) + (l.goal === 1 ? " session" : " sessions")

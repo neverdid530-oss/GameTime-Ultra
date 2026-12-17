@@ -2,7 +2,7 @@ use super::*;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 impl Tracker {
-    fn target(&self) -> ResultStr<String> {
+    pub(crate) fn target(&self) -> ResultStr<String> {
         if let Some(t) = &self.pin {
             return Ok(t.clone());
         }
@@ -85,6 +85,7 @@ pub fn keys(app: tauri::AppHandle, pair: String) -> ResultStr<()> {
 pub fn hud(app: tauri::AppHandle, action: String) -> ResultStr<bool> {
     let w = app.get_webview_window("overlay").ok_or("Overlay closed")?;
     match action.as_str() {
+        "auto"|"manual" => {AUTO.store(action=="auto",std::sync::atomic::Ordering::Relaxed);},
         "show" => w.show().map_err(err)?,
         "hide" => w.hide().map_err(err)?,
         "pass" => w.set_ignore_cursor_events(true).map_err(err)?,
@@ -175,10 +176,11 @@ pub fn usage()->ResultStr<(f32,u64)>{
 }
 
 #[tauri::command]
-pub fn reference(title:String, id:Option<u64>)->ResultStr<()> {
+pub fn reference(title:String, igdb:bool)->ResultStr<()> {
     let mut url=reqwest::Url::parse("https://en.wikipedia.org/wiki/Special:Search").unwrap();
-    if let Some(id)=id {
-        url=reqwest::Url::parse(&format!("https://www.igdb.com/games/{id}")).map_err(err)?;
+    if igdb {
+        url=reqwest::Url::parse("https://www.igdb.com/search").map_err(err)?;
+        url.query_pairs_mut().append_pair("q",&title);
     }else{url.query_pairs_mut().append_pair("search",&title);}
     std::process::Command::new("explorer.exe").arg(url.as_str()).spawn().map_err(err)?;
     Ok(())
@@ -193,3 +195,5 @@ pub async fn metadata(title:String,client:String,token:String)->ResultStr<serde_
     http.post("https://api.igdb.com/v4/games").header("Client-ID",client.trim()).bearer_auth(token.trim())
         .body(body).send().await.map_err(err)?.error_for_status().map_err(err)?.json().await.map_err(err)
 }
+
+pub static AUTO:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);

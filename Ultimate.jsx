@@ -14,7 +14,7 @@ export function Hero({games,controls}){
  return <section className="cinema">
  {art(g)?<img src={art(g)} alt=""/>:<Art game={g}/>}
  <article><small>✧　{g.live?'NOW PLAYING':last(g)?'LAST PLAYED':'IN YOUR LIBRARY'}</small>
- <h1>{g.title}</h1><b>{g.info?.genres?.map(x=>x.name).join(' · ')}</b>
+ <h1>{g.logo?<img style={{maxHeight:80,maxWidth:'100%'}} src={g.logo} alt={g.title}/>:g.title}</h1><b>{g.info?.genres?.map(x=>x.name).join(' · ')}</b>
  <p>{g.info?.summary||(!hidden()?hours(g.elapsed)+' played · '+g.sessions.length+' sessions':'')}</p>
  <div className="line wrap"><button className="primary" disabled={controls.launching[g.title]||g.live} onClick={()=>controls.launch(g)}>{g.live?'Running':g.path?'▷ Continue playing':'Set launch file'}</button>
  <button onClick={()=>controls.modal({type:'edit',game:g})}>ⓘ More info</button>
@@ -50,12 +50,12 @@ export function About({game:g,controls,credentials,info,setInfo,tab}){
  const companies=role=>info?.involved_companies?.filter(c=>c[role]).map(c=>c.company)
  return <>
  {tab==='General'&&<>
- <div className="line wrap"><input aria-label="IGDB game" value={term} onChange={e=>query(e.target.value)}/>{action('Search IGDB',search)}{action('Wikipedia',()=>invoke('reference',{title:g.title,id:null}).catch(e=>msg(String(e))))}</div>
+ <div className="line wrap"><input aria-label="IGDB game" value={term} onChange={e=>query(e.target.value)}/>{action('Search IGDB',search)}{action('Open IGDB',()=>invoke('reference',{title:g.title,igdb:true}).catch(e=>msg(String(e))))}{action('Wikipedia' ,()=>invoke('reference',{title:g.title,igdb:false}).catch(e=>msg(String(e))))}</div>
  {status&&<p>{status}</p>}
  <div className="line wrap">{results.map(r=><React.Fragment key={r.id}>{action(r.name+' · '+date(r.first_release_date),()=>{setInfo(r);set([]);msg('Save changes to keep this match.')})}</React.Fragment>)}</div>
  {info&&<div className="panel flow"><b>IGDB　{Math.round(info.rating)||'—'} / 100　 ·　 Released {date(info.first_release_date)}</b><p>{info.summary}</p>
  {Object.entries({Genres:info.genres,Modes:info.game_modes,Platforms:info.platforms,Developer:companies('developer'),Publisher:companies('publisher')}).map(([k,v])=><div key={k}><b>{k}　</b>{v?.map(x=>x?.name).join(' · ')||'—'}</div>)}</div>}
- <div className="panel flow"><h3>Your summary</h3><div className="line wrap">{!hidden()&&hours(g.elapsed)+' played · '}{dates.length} sessions · First {date(dates.at(-1))} · Last {date(dates[0])}</div>{action('Show history',()=>{controls.modal(null);controls.go('History')})}</div></>}
+ <div className="panel flow"><h3>Your summary</h3><div className="line wrap">{!hidden()&&hours(g.elapsed)+' played · '}{dates.length} sessions · First {date(dates.at(-1))} · Last {date(dates[0])}</div>{action('Show history',()=>{controls.history(g.title)})}</div></>}
  {['General','Screenshots'].includes(tab)&&<><h3>Screenshots · {shots.length}</h3>{!shots.length&&<p>Match a title on the General tab to see available screenshots.</p>}<div className="shots">{shots.slice(0,tab==='General'?4:shots.length).map(s=><button key={s.image_id} type="button" onClick={()=>view(image(s.image_id))}><img loading="lazy" src={image(s.image_id)} alt="Game screenshot"/></button>)}</div></>}
  {zoom&&<button type="button" className="shotZoom" onClick={()=>view('')}><img src={zoom} alt="Close screenshot"/></button>}
  {tab==='Files'&&<><p>Launch · {g.path||g.exe}</p><p>Tracking · {g.tracking_path||g.exe}</p>{action('Manage executable',()=>controls.modal({type:'options',game:g}))}</>}

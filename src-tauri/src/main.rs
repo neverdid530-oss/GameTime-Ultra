@@ -330,11 +330,18 @@ fn main() {
                         .duration_since(UNIX_EPOCH)
                         .unwrap_or_default()
                         .as_secs() as i64;
-                    let quick={
+                    let (quick,playing)={
                         let mut t=state.lock().unwrap();
                         t.error=t.scan(now,&index).err();
-                        t.discovery.confirming()
+                        (t.discovery.confirming(),!t.paused && t.target().is_ok_and(|title|t.detected.contains(&title)))
                     };
+                    if features::AUTO.load(std::sync::atomic::Ordering::Relaxed) {
+                        if let Some(w)=handle.get_webview_window("overlay"){
+                            if w.is_visible().ok()==Some(!playing) {
+                                let _=if playing {w.show()} else {w.hide()};
+                            }
+                        }
+                    }
                     std::thread::sleep(Duration::from_millis(450));
                     std::thread::park_timeout(Duration::from_millis(if quick {1050} else {3550}));
                 }

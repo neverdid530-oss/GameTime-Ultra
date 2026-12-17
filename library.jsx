@@ -231,7 +231,9 @@ export function Library({ games, app, controls, settings, change }) {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
-  const rows = filterLibrary(games, query, filter, sort);
+  const [limit,expand]=useState(72)
+ useEffect(()=>expand(72),[query,filter,sort])
+ const rows = filterLibrary(games, query, filter, sort);
   const filters = [
     ["All", null],
     ["Favorites", controls.midnight ? Heart : Star],
@@ -323,7 +325,7 @@ export function Library({ games, app, controls, settings, change }) {
       </div>
       {rows.length ? (
         <div className={view === "Grid" ? "grid " + size : "list"}>
-          {rows.map((g) => (
+          {rows.slice(0,limit).map((g) => (
             <GameCard game={g} controls={controls} key={g.title} />
           ))}
         </div>
@@ -350,8 +352,9 @@ export function Library({ games, app, controls, settings, change }) {
           )}
         </div>
       )}
+      {limit<rows.length&&<button onClick={()=>expand(limit+72)}>Show more · {rows.length-limit} remaining</button>}
       <p className="hint">
-        Drop .exe files here to add them. Select a poster to change its artwork.
+        Drop .exe files here to add them. Select a poster for details and artwork.
       </p>
     </>
   );
