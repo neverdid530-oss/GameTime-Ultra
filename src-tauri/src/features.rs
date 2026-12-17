@@ -145,9 +145,10 @@ pub async fn artwork(title: String, key: String, page: Option<u32>, kind: Option
     let page=page.unwrap_or(0);
     let url=format!("https://www.steamgriddb.com/api/v2/{endpoint}/game/{id}?{dimensions}page={page}&types=static&nsfw=false&humor=false").parse().map_err(err)?;
     let grids = get(&client, url, &key).await?;
-    let urls: Vec<_> = grids["data"]
+    let artwork_data = grids["data"]
         .as_array()
-        .ok_or("No grids")?
+        .ok_or("Invalid artwork response")?;
+    let urls: Vec<_> = artwork_data
         .iter()
         .filter_map(|g| g["url"].as_str())
         .filter(|s| {
@@ -157,9 +158,6 @@ pub async fn artwork(title: String, key: String, page: Option<u32>, kind: Option
         .take(100)
         .map(String::from)
         .collect();
-    if urls.is_empty() {
-        return Err("No more artwork found".into());
-    }
     Ok((game["name"].as_str().unwrap_or(&title).to_owned(), urls))
 }
 #[tauri::command]
