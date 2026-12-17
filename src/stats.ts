@@ -37,8 +37,10 @@ export function fromTime(range: Range, now: number) {
   if (range === "All time") return 0;
   if (range === "1 year") {
     const date = new Date(midnight(now) * 1000);
+    const month = date.getMonth();
     date.setFullYear(date.getFullYear() - 1);
-    date.setDate(date.getDate() + 1);
+    // February 29 already rolls into March 1 when the previous year has no leap day.
+    if (date.getMonth() === month) date.setDate(date.getDate() + 1);
     return date.getTime() / 1000;
   }
   return midnight(now, range === "Today" ? 0 : parseInt(range) - 1);

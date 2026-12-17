@@ -43,3 +43,9 @@ test("empty history and live session at midnight", () => {
     [0, 1, 1],
   );
 });
+test("leap day does not drop March 1 from the annual range", () => {
+  assert.equal(
+    fromTime("1 year", seconds(new Date(2028, 1, 29, 13))),
+    seconds(new Date(2027, 2, 1)),
+  );
+});

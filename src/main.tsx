@@ -434,8 +434,10 @@ function App() {
                   setQuery(e.target.value);
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && searchResults[0])
+                  if (e.key === "Enter" && searchResults[0]) {
+                    e.preventDefault();
                     show(searchResults[0]);
+                  }
                 }}
               />
               {query ? (
