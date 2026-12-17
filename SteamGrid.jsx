@@ -41,7 +41,10 @@ function GridSearch({ target, library, select, api, controls }) {
     e.preventDefault();
     if (!term.trim() || !api.trim() || busy) return;
     notify("");
-    if (!more) display(null);
+    if (!more) {
+      display(null);
+      next(0);
+    }
     pick("");
     mark([]);
     wait(true);
@@ -53,11 +56,14 @@ function GridSearch({ target, library, select, api, controls }) {
         page: i,
         kind,
       });
-      const merged = [...new Set([...(more ? result[1] : []), ...urls])];
-      if (more && merged.length === result[1].length) notify("No more images");
-      else {
+      const previous = more ? result?.[1] || [] : [];
+      const merged = [...new Set([...previous, ...urls])];
+      if (more && merged.length === previous.length) {
+        notify(urls.length ? "No new images on this page" : "No more images");
+      } else {
         display([label, merged]);
         next(i);
+        notify(merged.length ? "" : "No artwork found for this title and type. Try another search or artwork type.");
       }
     } catch (e) {
       notify(String(e));
@@ -174,9 +180,11 @@ function GridSearch({ target, library, select, api, controls }) {
               </button>
             ))}
           </div>
-          <button disabled={busy} onClick={(e) => search(e, true)}>
-            Load more images
-          </button>
+          {result[1].length > 0 && (
+            <button disabled={busy} onClick={(e) => search(e, true)}>
+              Load more images
+            </button>
+          )}
         </>
       ) : (
         <div className="gridHint">
