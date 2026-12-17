@@ -1,0 +1,480 @@
+.sizeSlider {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.sizeSlider input {
+  flex: 1;
+  min-width: 0;
+}
+.sizeSlider output {
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  color: var(--bright);
+}
+.scanSettings .radarBadge,
+.scanRow .radarBadge,
+.hIcon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  color: var(--bright);
+  border-radius: 15px;
+  background: var(--tint);
+  flex: none;
+}
+.scanSettings .line,
+.scanRow {
+  gap: 14px;
+}
+.scanSettings summary {
+  cursor: pointer;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 680;
+  font-size: calc(13px * var(--text));
+}
+.scanSettings p {
+  max-width: 78ch;
+}
+.scanRow {
+  display: flex;
+  align-items: center;
+  padding: 15px;
+  flex-wrap: wrap;
+  margin: 12px auto;
+}
+.scanDetails {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: min(220px, 100%);
+}
+.scanDetails h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.scanDetails input {
+  width: 100%;
+  max-width: 400px;
+}
+.scanPath {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hNote {
+  font-size: calc(13px * var(--text));
+  color: var(--muted);
+  margin: -12px 0 16px;
+}
+.hNote label {
+  cursor: pointer;
+}
+.hNote input {
+  accent-color: var(--accent);
+}
+.hHero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(16px, 1.8vw, 32px);
+}
+.hBackdrop {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.hBackdrop .art {
+  width: 106%;
+  position: absolute;
+  left: -3%;
+  top: 48%;
+  transform: translateY(-48%);
+  filter: blur(5px);
+  opacity: 0.19;
+}
+.hBackdrop:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, var(--surface), transparent 89%);
+}
+.hOverview {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.5fr);
+  gap: 22px;
+  align-items: center;
+}
+.hRecords {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.hRecord {
+  min-width: 0;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  padding: 11px;
+  gap: 10px;
+}
+.hRecord .art,
+.hIcon {
+  width: 35px;
+  height: 49px;
+  border-radius: 8px;
+}
+.hRecord > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.hRecord small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.4;
+  font-size: calc(11px * var(--text));
+}
+.hRecord b {
+  font-size: calc(16px * var(--text));
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.hRecord .hLabel,
+.hLabel {
+  font-size: calc(10px * var(--text));
+  font-weight: 780;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.hNumbers .hLabel {
+  color: var(--bright);
+  font-size: calc(12px * var(--text));
+}
+.hNumbers h2 {
+  font-size: clamp(27px, calc(3vw * var(--text)), 65px);
+  margin: 14px 0;
+}
+.hNumbers h2 span {
+  font-size: 0.72em;
+  font-weight: 500;
+}
+.hFacts {
+  display: flex;
+  gap: 7px 14px;
+  flex-wrap: wrap;
+  font-size: calc(12px * var(--text));
+  line-height: 1.7;
+  color: var(--muted);
+}
+.hFacts b {
+  color: var(--copy);
+}
+.hRanges {
+  gap: 6px;
+  margin-top: 21px;
+}
+.hRanges button {
+  border-radius: 23px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  padding: 8px 14px;
+  background: var(--well);
+  font-size: calc(12px * var(--text));
+}
+.hRanges button[aria-pressed="true"]:not(nav button) {
+  background: var(--accent);
+  color: var(--ink);
+}
+.hDates {
+  margin-top: 12px;
+}
+.hDates input {
+  margin-left: 8px;
+  color-scheme: inherit;
+}
+.hStrip {
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+  padding-top: 13px;
+  font-size: calc(12px * var(--text));
+}
+.hStripBars {
+  display: flex;
+  gap: 0;
+  align-items: stretch;
+  margin-top: 9px;
+  cursor: crosshair;
+  height: 56px;
+  touch-action: none;
+  user-select: none;
+}
+.hStripBars > div {
+  flex: 1;
+  display: flex;
+  align-items: end;
+  background: #998ac00a;
+  border-block: 1px solid var(--line);
+  padding-block: 4px;
+}
+.hStripBars > div.inRange {
+  background: var(--tint);
+  border-color: color-mix(in srgb, var(--accent) 65%, transparent);
+}
+.hStripBars > div.inRange:first-child,
+.hStripBars > div:not(.inRange) + .inRange {
+  border-left: 2px solid var(--accent);
+  border-radius: 6px 0 0 6px;
+}
+.hStripBars > div.inRange:last-child,
+.hStripBars > div.inRange:has(+ div:not(.inRange)) {
+  border-right: 2px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+}
+.hStripBars i {
+  background: var(--muted);
+  opacity: 0.5;
+  width: 100%;
+  margin: 0 1px;
+  border-radius: 4px 4px 1px 1px;
+}
+.hStripBars .inRange i {
+  opacity: 1;
+  background: var(--accent);
+}
+.hStripBars > div:hover {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.hTicks {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 5px;
+}
+.hTicks small,
+.hColumn small,
+.hAxis small {
+  font-size: calc(11px * var(--text));
+}
+.hChart summary {
+  cursor: pointer;
+}
+.hChart[open] summary svg {
+  transform: rotate(180deg);
+}
+.hChart h2 {
+  margin-bottom: 5px;
+  font-size: calc(19px * var(--text));
+}
+.hPlot {
+  display: flex;
+  gap: 12px;
+  height: 196px;
+  margin: 30px 18px 50px 0;
+}
+.hAxis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: end;
+  margin: -8px 0;
+}
+.hBars {
+  display: flex;
+  flex: 1;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(var(--line) 1px, transparent 1px) 0 0/100% 25%;
+}
+.hColumn {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+}
+.hColumn:hover {
+  background: var(--fill);
+}
+.hColumn i {
+  width: 68%;
+  max-width: 52px;
+  min-height: 1px;
+  transition: opacity 0.15s;
+}
+.hColumn i:last-of-type {
+  border-radius: 5px 5px 0 0;
+}
+.hColumn small {
+  position: absolute;
+  top: calc(100% + 8px);
+  white-space: nowrap;
+}
+.hLegend {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  gap: 4px 8px;
+}
+.hLegend button {
+  padding: 7px 8px;
+  gap: 7px;
+  font-size: calc(12px * var(--text));
+  max-width: 100%;
+}
+.hLegend button > span:not(.art) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hLegend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  flex: none;
+}
+.hLegend b {
+  color: var(--copy);
+}
+.hLegend .art {
+  width: 20px;
+  border-radius: 4px;
+}
+.historyRank > div {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.historyRank .name {
+  width: 32%;
+}
+.historyRank .bar {
+  flex: 1;
+}
+.historyRank b {
+  min-width: 86px;
+  text-align: right;
+}
+.historyRank > div:last-child {
+  border: 0;
+}
+@container bodyarea (max-width:1000px) {
+  .hOverview {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .hNumbers h2 {
+    font-size: calc(29px * var(--text));
+  }
+}
+@container bodyarea (max-width:700px) {
+  .hColumn small.sparse {
+    display: none;
+  }
+  .hPlot {
+    height: 150px;
+  }
+  .hChart {
+    padding: 16px;
+  }
+  .hLegend .art {
+    display: none;
+  }
+  .hTicks small:nth-child(even) {
+    display: none;
+  }
+  .historyRank .bar {
+    display: none;
+  }
+  .historyRank .name {
+    flex: 1;
+  }
+  .hStripBars i {
+    margin: 0;
+  }
+  .hRecords {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container bodyarea (max-width:460px) {
+  .hRecord .art,
+  .hIcon {
+    display: none;
+  }
+  .hColumn small {
+    display: none;
+  }
+  .hPlot {
+    margin-bottom: 20px;
+  }
+  .historyRank > div {
+    gap: 6px;
+  }
+  .hDates label {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .hDates input {
+    margin: 0;
+  }
+  .scanSettings .segments button {
+    padding-inline: 6px;
+  }
+}
+main[data-large="true"] .railNav button {
+  font-size: calc(12px * var(--text));
+  white-space: normal;
+}
+main[data-large="true"] .brand {
+  font-size: calc(16px * var(--text));
+}
+main[data-large="true"] .toolbar .line,
+main[data-large="true"] .actionFoot {
+  flex-wrap: wrap;
+}
+main[data-large="true"] .grid .poster {
+  min-height: 245px;
+}
+main[data-large="true"] .grid .captionStats {
+  white-space: normal;
+  flex-wrap: wrap;
+}
+main[data-large="true"] .railNav span {
+  overflow-wrap: anywhere;
+}
+main[data-large="true"] .processRow {
+  font-size: calc(11px * var(--text));
+}
+
+.hRecord small.hLabel {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+main[data-large="true"] .hOverview {
+  grid-template-columns: minmax(0, 1fr);
+}
+@container bodyarea (max-width:850px) {
+  main[data-large="true"] .hRecords {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container bodyarea (max-width:1150px) {
+  .hOverview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.hColumn:first-child small {
+  left: 0;
+}
+.hColumn:last-child:not(:first-child) small {
+  right: 0;
+}
+.hColumn:only-child small {
+  left: auto;
+}

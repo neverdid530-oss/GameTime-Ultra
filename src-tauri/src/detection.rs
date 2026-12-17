@@ -1,0 +1,576 @@
+// All detection is local. Only the foreground game candidate is inspected for game markers.
+// No window text, command lines, process memory or network access.
+use super::*;
+use std::path::Path;
+
+#[cfg(windows)]
+fn foreground_pid() -> u32 {
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetForegroundWindow() -> isize;
+        fn GetWindowThreadProcessId(hwnd: isize, pid: *mut u32) -> u32;
+    }
+    let mut pid = 0;
+    // SAFETY: the handle comes from Windows, and pid is writable for this call.
+    unsafe {
+        let window = GetForegroundWindow();
+        if window != 0 {
+            GetWindowThreadProcessId(window, &mut pid);
+        }
+    }
+    pid
+}
+#[cfg(not(windows))]
+fn foreground_pid() -> u32 { 0 }
+
+pub(crate) fn basename(path: &str) -> &str {
+    path.rsplit(['/', '\\']).next().unwrap_or(path)
+}
+
+pub(crate) fn is_launcher(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    lower.contains("launcher") || matches!(lower.as_str(),
+        "steam.exe" | "hoyoplay.exe" | "battle.net.exe" | "riotclientservices.exe" |
+        "eadesktop.exe" | "ubisoftconnect.exe" | "galaxyclient.exe" | "playnite.desktopapp.exe" |
+        "xboxpcapp.exe" | "rockstargameslauncher.exe" | "upc.exe")
+}
+
+fn skip(name: &str, key: &str) -> bool {
+    is_launcher(name) || [
+        "helper","unins","crash","setup","installer","redist","prereq","update",
+        "patcher","anti-cheat","anticheat","battleye","reporter","bootstrapper",
+        "overlay","webview","service","shipping-eac","easyanticheat","cefsubprocess",
+        "gametime-ultra","dedicatedserver","wallpaper32","wallpaper64",
+    ].iter().any(|s| name.contains(*s))
+    || matches!(name, "chrome.exe"|"msedge.exe"|"firefox.exe"|"brave.exe"|"opera.exe"|
+        "explorer.exe"|"discord.exe"|"spotify.exe"|"obs64.exe"|"code.exe"|"steam.exe"|
+        "steamerrorreporter.exe"|"notepad.exe"|"unity.exe"|"unrealeditor.exe"|"cmd.exe"|
+        "powershell.exe"|"conhost.exe"|"java.exe"|"javaw.exe"|"rundll32.exe"|"python.exe"|
+        "start_protected_game.exe"|"vc_redist.x64.exe"|"gamebar.exe")
+    || [r"\windows\",r"\temp\",r"\_commonredist\",r"\easyanticheat\",r"\binaries\thirdparty\",r"\steamworks shared\",r"\wallpaper_engine\"]
+        .iter().any(|s| key.contains(*s))
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Candidate {
+    path: String,
+    key: String,
+    exe: String,
+    name: String,
+    reason: String,
+    strong: bool,
+}
+
+fn folded(s: &str) -> String {
+    s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+}
+fn inspect(raw: &str, launched:bool) -> Option<Candidate> {
+    let path = raw.trim_start_matches(r"\\?\").replace('/', r"\");
+    let key = windows_path(&path);
+    let bytes = key.as_bytes();
+    if bytes.len()<7 || !bytes[0].is_ascii_alphabetic() || &bytes[1..3] != b":\\" ||
+        key[2..].contains(':') || key.split('\\').any(|p|p=="..") {
+        return None;
+    }
+    let exe = basename(&path).to_owned();
+    let lower = exe.to_ascii_lowercase();
+    if !library::exe_name(&exe) || skip(&lower, &key) {return None}
+    let stem = &exe[..exe.len()-4];
+    let dirs:Vec<_> = path.split('\\').collect();
+    let mut store = None;
+    let mut folder = None;
+    for (i, dir) in dirs.iter().enumerate().take(dirs.len().saturating_sub(1)) {
+        let tag = match dir.to_lowercase().as_str() {
+            "common" if i>0 && dirs[i-1].eq_ignore_ascii_case("steamapps") => "Steam",
+            "epic games" => "Epic Games",
+            "gog games" => "GOG",
+            "xboxgames" => "Xbox",
+            "ea games"|"origin games" => "EA",
+            "riot games" => "Riot",
+            "games" if i>0 && dirs[i-1].eq_ignore_ascii_case("Ubisoft Game Launcher") => "Ubisoft",
+            "games"|"my games"|"pc games"|"steamlibrary" => "Games folder",
+            _ => continue
+        };
+        if i+2 < dirs.len() { folder = Some(dirs[i+1]); }
+        store = Some(tag);
+        if tag!="Games folder" {break;}
+    }
+    let suffix = ["-win64-shipping","-wingdk-shipping","-win32-shipping"]
+        .into_iter().find(|s|stem.to_ascii_lowercase().ends_with(s));
+    let base = suffix.map(|s| &stem[..stem.len()-s.len()]).unwrap_or(stem);
+    let generic = matches!(base.to_ascii_lowercase().as_str(),"game"|"client"|"start"|"play"|"main"|"win64"|"app"|"windows");
+    let dir = Path::new(&path).parent();
+    let engine = if suffix.is_some() {
+        Some("Unreal Engine")
+    } else if dir.is_some_and(|p|p.join("UnityPlayer.dll").is_file() && p.join(format!("{stem}_Data")).is_dir()) {
+        Some("Unity")
+    } else if dir.is_some_and(|p|p.join(format!("{stem}.pck")).is_file()) {
+        Some("Godot")
+    } else { None };
+    let vendor = dirs.iter().skip(1).find(|d| matches!(d.to_ascii_lowercase().as_str(),
+        "kuro games"|"kurogames"|"hoyoplay"|"hoyoverse"|"mihoyo"|"battle.net"|"rockstar games"|"ubisoft"));
+    let title = if key.replace(' ', "").contains("wutheringwaves") && lower=="client-win64-shipping.exe" {
+        "Wuthering Waves"
+    } else if let Some(f) = folder {
+        f
+    } else if generic && dirs.len()>2 {
+        dirs.iter().rev().skip(1).copied().find(|s| !matches!(s.to_lowercase().as_str(),
+            "win64"|"win32"|"binaries"|"bin"|"client"|"content"|"game"|"x64"|"windows"|"release")).unwrap_or(base)
+    } else { base };
+    let title = title.replace('_'," ").trim().to_owned();
+    if title.is_empty() || title.len()>320 {return None}
+    let (reason, strong) = if let Some(tag) = store {
+        let confident = (tag!="Games folder" && folder.is_some()) || engine.is_some() ||
+            folder.is_some_and(|f| folded(f)==folded(base) && !generic);
+        (tag.to_string(),confident)
+    } else if let Some(engine) = engine {
+        (engine.to_string(),true)
+    } else if launched {
+        ("Started by a launcher".into(),false)
+    } else if vendor.is_some() || key.contains(r"\binaries\win64\") {
+        ("Possible game installation".into(),false)
+    } else {
+        return None
+    };
+    Some(Candidate {path,key,exe,name:title,reason,strong})
+}
+
+#[derive(Default)]
+pub(crate) struct Index {
+    paths: HashSet<String>,
+    names: HashSet<String>,
+    wuwa: bool,
+    focus: Option<Candidate>,
+}
+impl Index {
+    fn insert(&mut self, exe:&str, path:Option<&str>) {
+        self.names.insert(exe.to_ascii_lowercase());
+        if let Some(p) = path {
+            let key = windows_path(p);
+            if exe.eq_ignore_ascii_case("Client-Win64-Shipping.exe") && key.replace(' ',"").contains("wutheringwaves") {
+                self.wuwa = true;
+            }
+            self.paths.insert(key);
+        }
+    }
+}
+#[derive(Default)]
+pub(crate) struct Scanner {
+    // Cache both positive and negative file evidence for the currently focused process.
+    last: Option<(u32,u64,String,Option<Candidate>)>,
+}
+impl Scanner {
+    pub(crate) fn sample(&mut self, sys:&System, discover:bool) -> Index {
+        let mut index = Index::default();
+        let foreground = if discover {foreground_pid()} else {0};
+        for (pid,process) in sys.processes() {
+            let name=process.name().to_string_lossy();
+            let path=process.exe().and_then(Path::to_str);
+            let name=path.map(basename).unwrap_or(&name);
+            if !name.to_ascii_lowercase().ends_with(".exe") {continue}
+            index.insert(name,path);
+            if foreground!=0 && pid.as_u32()==foreground {
+                if let Some(p) = path {
+                    let start=process.start_time();
+                    if !self.last.as_ref().is_some_and(|v|v.0==foreground && v.1==start && v.2==p) {
+                        let launched=process.parent().and_then(|id|sys.process(id))
+                            .is_some_and(|parent| parent.start_time()<=start && is_launcher(&parent.name().to_string_lossy()));
+                        self.last=Some((foreground,start,p.to_string(),inspect(p,launched)));
+                    }
+                    index.focus=self.last.as_ref().and_then(|v|v.3.clone());
+                }
+            }
+        }
+        if !discover { self.last=None; }
+        index
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct Discovery {
+    pub mode:String,
+    probe:Option<(String,i64)>,
+    reviewing:HashMap<String,i64>,
+}
+impl Discovery {
+    pub fn init(db:&Connection)->ResultStr<Self>{
+        db.execute_batch("CREATE TABLE IF NOT EXISTS tracking_override(
+             title TEXT PRIMARY KEY REFERENCES games(title), exe TEXT NOT NULL, path TEXT);
+           CREATE TABLE IF NOT EXISTS discovery_settings(id INTEGER PRIMARY KEY, mode TEXT NOT NULL);
+           INSERT OR IGNORE INTO discovery_settings VALUES(1,'auto');
+           CREATE TABLE IF NOT EXISTS found_games(
+             key TEXT PRIMARY KEY, path TEXT NOT NULL, label TEXT NOT NULL, reason TEXT NOT NULL,
+             state TEXT NOT NULL, seen INTEGER NOT NULL);
+           CREATE TABLE IF NOT EXISTS review_time(
+             id INTEGER PRIMARY KEY, key TEXT NOT NULL REFERENCES found_games(key) ON DELETE CASCADE,
+             start INTEGER NOT NULL, stop INTEGER NOT NULL);
+           CREATE INDEX IF NOT EXISTS review_key ON review_time(key);").map_err(err)?;
+        let mode=db.query_row("SELECT mode FROM discovery_settings WHERE id=1",[],|r|r.get(0)).map_err(err)?;
+        Ok(Self{mode,..Default::default()})
+    }
+    pub fn reset(&mut self) {
+        self.probe=None;
+        self.reviewing.clear();
+    }
+}
+
+struct Rule {
+    title:String, exe:String, path:Option<String>, explicit:bool, app:bool, archived:bool,
+}
+fn rules(db:&Connection)->ResultStr<Vec<Rule>>{
+    let mut stmt=db.prepare_cached("SELECT g.title,coalesce(o.exe,g.exe),
+       CASE WHEN o.title IS NULL THEN g.path ELSE o.path END,o.title IS NOT NULL,
+       coalesce(p.app,0),coalesce(p.archived,0) FROM games g
+       LEFT JOIN tracking_override o ON o.title=g.title LEFT JOIN preferences p ON p.title=g.title").map_err(err)?;
+    let rows=stmt.query_map([],|r|{
+        let exe:String=r.get(1)?;
+        Ok(Rule{title:r.get(0)?,exe:basename(&exe).to_string(),path:r.get(2)?,explicit:r.get(3)?,app:r.get(4)?,archived:r.get(5)?})
+    }).map_err(err)?;
+    rows.collect::<Result<_,_>>().map_err(err)
+}
+
+fn title_alias(title:&str)->Option<&'static str>{
+    match folded(title).as_str() {
+        "wutheringwaves"|"wuwa"=>Some("client-win64-shipping.exe"),
+        "genshinimpact"=>Some("genshinimpact.exe"),
+        "honkaistarrail"|"hsr"=>Some("starrail.exe"),
+        "zenlesszonezero"|"zzz"=>Some("zenlesszonezero.exe"),
+        "eldenring"=>Some("eldenring.exe"),
+        "cyberpunk2077"=>Some("cyberpunk2077.exe"),
+        "reddeadredemption2"=>Some("rdr2.exe"),
+        _=>None,
+    }
+}
+impl Rule {
+    fn effective_name(&self)->Option<String>{
+        if !self.explicit && !self.app && is_launcher(&self.exe) {
+            title_alias(&self.title).map(String::from)
+        } else {Some(self.exe.to_ascii_lowercase())}
+    }
+    fn matches(&self,index:&Index)->bool{
+        let Some(exe)=self.effective_name() else {return false};
+        if self.explicit || self.app || !is_launcher(&self.exe) {
+            if let Some(p)=&self.path {return index.paths.contains(&windows_path(p))}
+        }
+        if !self.explicit && !self.app && exe=="client-win64-shipping.exe" && title_alias(&self.title)==Some("client-win64-shipping.exe") {
+            return index.wuwa;
+        }
+        index.names.contains(&exe)
+    }
+    fn owns(&self,exe:&str,path:Option<&str>)->bool{
+        if !self.exe.eq_ignore_ascii_case(exe) {
+            if !self.app && !self.explicit && is_launcher(&self.exe) && title_alias(&self.title).is_some_and(|v|v.eq_ignore_ascii_case(exe)){
+                return !exe.eq_ignore_ascii_case("client-win64-shipping.exe") ||
+                    path.is_none_or(|p| windows_path(p).replace(' ',"").contains("wutheringwaves"))
+            }
+            return false
+        }
+        match (self.path.as_ref(),path) {
+            (Some(a),Some(b))=>windows_path(a)==windows_path(b),
+            (None,Some(p)) if !self.app && !self.explicit && exe.eq_ignore_ascii_case("client-win64-shipping.exe") && title_alias(&self.title)==Some("client-win64-shipping.exe")=>
+                windows_path(p).replace(' ',"").contains("wutheringwaves"),
+            _=>true,
+        }
+    }
+}
+
+pub fn available(db:&Connection,title:&str,exe:&str,path:Option<&str>)->ResultStr<()> {
+    if let Some(other)=rules(db)?.into_iter().find(|r| r.title!=title && r.owns(exe,path)) {
+        return Err(format!("Already tracked by {}. Check the library or archive.",other.title));
+    }
+    Ok(())
+}
+
+pub fn set_override(t:&mut Tracker,title:&str,exe:&str,path:Option<&str>)->ResultStr<()> {
+    if is_launcher(exe){return Err("Choose the actual game process after opening the launcher.".into())}
+    available(&t.db,title,exe,path)?;
+    t.db.execute("INSERT INTO tracking_override(title,exe,path) VALUES(?,?,?)
+      ON CONFLICT(title) DO UPDATE SET exe=excluded.exe,path=excluded.path",params![title,exe,path]).map_err(err)?;
+    if let Some(p)=path {
+        t.db.execute("DELETE FROM found_games WHERE key=? AND state='review'",[windows_path(p)]).map_err(err)?;
+        t.discovery.reviewing.remove(&windows_path(p));
+    }
+    t.live.remove(title);
+    t.detected.remove(title);
+    Ok(())
+}
+
+impl Tracker {
+    pub(crate) fn scan(&mut self,now:i64,index:&Index)->ResultStr<()>{
+        let list=rules(&self.db)?;
+        let mut running=HashSet::new();
+        let mut known=false;
+        for rule in &list {
+            let matches=rule.matches(index);
+            if matches && !rule.archived { running.insert(rule.title.clone()); }
+            if let Some(c)=&index.focus {
+                known |= rule.owns(&c.exe,Some(&c.path));
+            }
+        }
+        if self.paused || self.discovery.mode=="off" {
+            self.discovery.reset();
+        } else {
+            let continuous=now>=self.last && now-self.last<=15;
+            if !continuous { self.discovery.reset(); }
+            self.discovery.reviewing.retain(|key,_|index.paths.contains(key));
+            for id in self.discovery.reviewing.values() {
+                self.db.execute("UPDATE review_time SET stop=? WHERE id=?",params![now,id]).map_err(err)?;
+            }
+            let previous=self.discovery.probe.take();
+            if let Some(c)=index.focus.as_ref().filter(|c|!known && !self.discovery.reviewing.contains_key(&c.key)) {
+                // A splash screen or a brief focus change never creates a library entry.
+                if let Some((_,start))=previous.filter(|(key,_)|key==&c.key && continuous) {
+                    let existing:Option<String>=self.db.query_row("SELECT state FROM found_games WHERE key=?",
+                        [&c.key],|r|r.get(0)).optional().map_err(err)?;
+                    if existing.is_none() || existing.as_deref()==Some("review") {
+                        let guess=folded(&c.name);
+                        let same=list.iter().find(|r|folded(&r.title)==guess);
+                        let can_bind=same.is_some_and(|r|!r.app && !r.explicit && is_launcher(&r.exe));
+                        let auto=existing.is_none() && self.discovery.mode=="auto" && c.strong &&
+                            (same.is_none() || can_bind);
+                        if same.is_none() || (can_bind && !same.is_some_and(|r|r.archived)) {
+                            let label=same.map(|r|r.title.as_str()).unwrap_or(&c.name);
+                            let tx=self.db.transaction().map_err(err)?;
+                            tx.execute("INSERT INTO found_games(key,path,label,reason,state,seen) VALUES(?,?,?,?,'review',?)
+                              ON CONFLICT(key) DO UPDATE SET seen=excluded.seen",params![c.key,c.path,label,c.reason,now]).map_err(err)?;
+                            tx.execute("INSERT INTO review_time(key,start,stop) VALUES(?,?,?)",params![c.key,start,now]).map_err(err)?;
+                            let id=tx.last_insert_rowid();
+                            tx.commit().map_err(err)?;
+                            self.discovery.reviewing.insert(c.key.clone(),id);
+                            if auto {
+                                self.approve(&c.key,label)?;
+                                running.insert(label.to_owned());
+                            }
+                        }
+                    }
+                } else { self.discovery.probe=Some((c.key.clone(),now)); }
+            }
+        }
+        self.tick(now,running)
+    }
+
+    fn approve(&mut self,key:&str,label:&str)->ResultStr<()>{
+        let name=label.trim();
+        if name.is_empty() || name.len()>320 || name.chars().any(char::is_control) {
+            return Err("Choose a valid game title.".into());
+        }
+        let path:String=self.db.query_row("SELECT path FROM found_games WHERE key=? AND state='review'",
+            [key],|r|r.get(0)).optional().map_err(err)?.ok_or("This suggestion has changed. Refresh the list.")?;
+        let exe=basename(&path);
+        let same=rules(&self.db)?.into_iter().find(|r|folded(&r.title)==folded(name));
+        if same.as_ref().is_some_and(|r|r.title!=name || r.explicit || r.app || r.archived || !is_launcher(&r.exe)){
+            return Err("Title already in use. Edit the suggestion or set the tracking process on that game.".into());
+        }
+        available(&self.db,name,exe,Some(&path))?;
+        let tx=self.db.transaction().map_err(err)?;
+        if same.is_some(){
+            tx.execute("INSERT INTO tracking_override(title,exe,path) VALUES(?,?,?)",params![name,exe,path]).map_err(err)?;
+        } else {
+            // Use a path key for discoveries so two games called Game.exe can coexist.
+            tx.execute("INSERT INTO games(title,exe,path) VALUES(?,?,?)",params![name,key,path]).map_err(err)?;
+        }
+        let mut active_id=None;
+        let spans={
+            let mut q=tx.prepare("SELECT id,start,stop FROM review_time WHERE key=? ORDER BY start").map_err(err)?;
+            let rows=q.query_map([key],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,i64>(1)?,r.get::<_,i64>(2)?))).map_err(err)?;
+            rows.collect::<Result<Vec<_>,_>>().map_err(err)?
+        };
+        for (id,a,b) in spans {
+            tx.execute("INSERT INTO sessions(title,start,stop) VALUES(?,?,?)",params![name,a,b]).map_err(err)?;
+            if self.discovery.reviewing.get(key)==Some(&id) { active_id=Some(tx.last_insert_rowid()); }
+        }
+        tx.execute("DELETE FROM review_time WHERE key=?",[key]).map_err(err)?;
+        tx.execute("UPDATE found_games SET state='added',label=? WHERE key=?",params![name,key]).map_err(err)?;
+        tx.commit().map_err(err)?;
+        self.discovery.reviewing.remove(key);
+        if let Some(id)=active_id {
+            self.live.insert(name.to_string(),id);
+            self.detected.insert(name.to_string());
+        }
+        Ok(())
+    }
+    pub fn discovery_change(&mut self,action:&str,key:&str,value:&str)->ResultStr<()> {
+        match action {
+            "mode" if matches!(value,"auto"|"review"|"off")=>{
+                self.db.execute("UPDATE discovery_settings SET mode=? WHERE id=1",[value]).map_err(err)?;
+                self.discovery.mode=value.into();
+                self.discovery.probe=None;
+                if value=="off"{self.discovery.reset()}
+            }
+            "approve"=>self.approve(key,value)?,
+            "ignore"=>{
+                let tx=self.db.transaction().map_err(err)?;
+                tx.execute("UPDATE found_games SET state='ignored' WHERE key=? AND state='review'",[key]).map_err(err)?;
+                tx.execute("DELETE FROM review_time WHERE key=?",[key]).map_err(err)?;
+                tx.commit().map_err(err)?;
+                self.discovery.reviewing.remove(key);
+            }
+            "restore"=>{
+                self.db.execute("DELETE FROM found_games WHERE key=? AND state='ignored'",[key]).map_err(err)?;
+                self.discovery.probe=None;
+            }
+            _=>return Err("Unknown discovery action.".into())
+        }
+        Ok(())
+    }
+}
+
+#[derive(serde::Serialize)]
+pub struct Found {
+    key:String, path:String, label:String, reason:String, state:String, seen:i64, seconds:i64, live:bool,
+}
+#[derive(serde::Serialize)]
+pub struct Report {mode:String, entries:Vec<Found>}
+pub fn report(t:&Tracker)->ResultStr<Report>{
+    let mut q=t.db.prepare_cached("SELECT key,path,label,reason,state,seen,
+            coalesce((SELECT sum(stop-start) FROM review_time WHERE key=f.key),0)
+            FROM found_games f ORDER BY seen DESC,label").map_err(err)?;
+    let rows=q.query_map([],|r|{
+        let key:String=r.get(0)?;
+        Ok(Found{live:t.discovery.reviewing.contains_key(&key),key,path:r.get(1)?,label:r.get(2)?,
+            reason:r.get(3)?,state:r.get(4)?,seen:r.get(5)?,seconds:r.get(6)?})
+    }).map_err(err)?;
+    let entries=rows.collect::<Result<Vec<_>,_>>().map_err(err)?;
+    Ok(Report{mode:t.discovery.mode.clone(),entries})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const FIRST:&str=r"D:\SteamLibrary\steamapps\common\New World\bin\Game.exe";
+    const SECOND:&str=r"E:\XboxGames\Second Game\Content\Game.exe";
+
+    fn scene(paths:&[&str])->Index {
+        let mut index=Index::default();
+        for p in paths {index.insert(basename(p),Some(p));}
+        index.focus=paths.first().and_then(|p|inspect(p,false));
+        index
+    }
+    fn tracker()->Tracker {Tracker::new(Connection::open_in_memory().unwrap()).unwrap()}
+
+    #[test]
+    fn first_launch_is_backdated_and_survives_restart(){
+        let mut t=tracker();
+        t.scan(10,&scene(&[FIRST,FIRST])).unwrap();
+        assert!(t.detected.is_empty());
+        t.scan(14,&scene(&[FIRST,FIRST])).unwrap();
+        t.scan(18,&scene(&[r"C:\Windows\explorer.exe",FIRST])).unwrap();
+        t.scan(22,&scene(&[])).unwrap();
+        assert!(t.live.is_empty());
+        let mut t=Tracker::new(t.db).unwrap();
+        t.scan(30,&scene(&[FIRST])).unwrap();
+        t.scan(34,&scene(&[FIRST])).unwrap();
+        let game=snapshot(&t).unwrap().into_iter().find(|g|g.title=="New World").unwrap();
+        assert_eq!(game.sessions,[(30,34),(10,18)]);
+        assert_eq!(game.exe,"Game.exe");
+    }
+    #[test]
+    fn same_exe_name_in_two_installations_is_not_double_counted(){
+        let mut t=tracker();
+        for (n,path) in [(1,FIRST),(5,FIRST),(9,SECOND),(13,SECOND)] {
+            t.scan(n,&scene(&[path])).unwrap();
+        }
+        assert_eq!(t.detected,HashSet::from(["Second Game".to_owned()]));
+        assert_eq!(report(&t).unwrap().entries.len(),2);
+    }
+    #[test]
+    fn launcher_does_not_count_game_time_and_override_keeps_play_path(){
+        let mut t=tracker();
+        let launcher=r"C:\Launcher\launcher.exe";
+        t.db.execute("INSERT INTO games VALUES('New World','launcher.exe',?)",[launcher]).unwrap();
+        for (n,paths) in [(0,vec![launcher]),(4,vec![FIRST,launcher]),(8,vec![FIRST,launcher]),(12,vec![launcher,FIRST]),(16,vec![launcher])]{
+            t.scan(n,&scene(&paths)).unwrap();
+        }
+        let game=snapshot(&t).unwrap().into_iter().find(|g|g.title=="New World").unwrap();
+        assert_eq!(game.sessions,[(4,12)]);
+        assert!(!game.live);
+        assert_eq!(game.path.as_deref(),Some(launcher));
+        assert_eq!(game.tracking_path.as_deref(),Some(FIRST));
+        assert!(game.custom_tracking);
+    }
+    #[test]
+    fn review_preserves_separate_sessions_and_excludes_pause(){
+        let mut t=tracker();
+        t.discovery_change("mode","","review").unwrap();
+        for n in [10,14,18,22,26,30] {
+            t.paused=n==18;
+            t.scan(n,&scene(&[FIRST])).unwrap();
+        }
+        let mut t=Tracker::new(t.db).unwrap();
+        assert_eq!(t.discovery.mode,"review");
+        assert_eq!(report(&t).unwrap().entries[0].seconds,12);
+        t.discovery_change("approve",&windows_path(FIRST),"My title").unwrap();
+        assert_eq!(snapshot(&t).unwrap().into_iter().find(|g|g.title=="My title").unwrap().sessions,[(22,30),(10,14)]);
+        assert!(t.discovery_change("approve",&windows_path(FIRST),"Again").is_err());
+    }
+    #[test]
+    fn review_ignore_and_off_do_not_import(){
+        let mut t=tracker();
+        let unknown=r"C:\Games\A title\bin\xyz.exe";
+        for n in [1,5] {t.scan(n,&scene(&[unknown])).unwrap();}
+        assert_eq!(report(&t).unwrap().entries[0].state,"review");
+        t.discovery_change("ignore",&windows_path(unknown),"").unwrap();
+        for n in [9,13] {t.scan(n,&scene(&[unknown])).unwrap();}
+        assert_eq!(report(&t).unwrap().entries[0].state,"ignored");
+        t.discovery_change("mode","","off").unwrap();
+        for n in [17,21] {t.scan(n,&scene(&[FIRST])).unwrap();}
+        assert_eq!(snapshot(&t).unwrap().len(),6);
+    }
+    #[test]
+    fn protected_game_can_be_bound_by_name_without_changing_launcher(){
+        let mut t=tracker();
+        set_override(&mut t,"Wuthering Waves","Client-Win64-Shipping.exe",None).unwrap();
+        let mut index=Index::default();
+        index.insert("Client-Win64-Shipping.exe",None);
+        t.scan(10,&index).unwrap();
+        assert!(t.detected.contains("Wuthering Waves"));
+    }
+    #[cfg(windows)]
+    #[test]
+    fn windows_scan_matches_the_real_executable_by_path(){
+        let mut t=tracker();
+        let path=std::env::current_exe().unwrap();
+        let raw=path.to_str().unwrap().trim_start_matches(r"\\?\");
+        set_override(&mut t,"Elden Ring",basename(raw),Some(raw)).unwrap();
+        let mut scanner=Scanner::default();
+        let mut system=System::new();
+        for now in [10,14] {
+            system.refresh_processes_specifics(
+                ProcessesToUpdate::All,true,
+                ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet),
+            );
+            let index=scanner.sample(&system,false);
+            t.scan(now,&index).unwrap();
+        }
+        let game=snapshot(&t).unwrap().into_iter().find(|g|g.title=="Elden Ring").unwrap();
+        assert_eq!(game.sessions,[(10,14)]);
+    }
+    #[test]
+    fn launcher_alias_stops_when_only_the_launcher_remains(){
+        let mut t=tracker();
+        t.db.execute("UPDATE games SET exe='HoYoPlay.exe' WHERE title='Genshin Impact'",[]).unwrap();
+        let launcher=r"D:\HoYoPlay\HoYoPlay.exe";
+        let real=r"D:\HoYoPlay\Genshin Impact game\GenshinImpact.exe";
+        for (n,paths) in [(1,vec![launcher]),(5,vec![real,launcher]),(9,vec![real,launcher]),(13,vec![launcher])]{
+            t.scan(n,&scene(&paths)).unwrap();
+        }
+        let game=snapshot(&t).unwrap().into_iter().find(|g|g.title=="Genshin Impact").unwrap();
+        assert_eq!(game.sessions,[(5,9)]);
+        assert!(!game.live);
+        assert!(report(&t).unwrap().entries.is_empty());
+    }
+    #[test]
+    fn exclude_helpers_and_protect_existing_games(){
+        for p in [r"C:\Games\Test\launcher.exe",r"C:\Games\Test\helper.exe",r"C:\Games\Test\chrome.exe",
+            r"C:\Games\Test\EasyAntiCheat.exe",r"\\server\games\Test\Test.exe",r"C:\Windows\Games\Test\Test.exe"] {
+            assert!(inspect(p,true).is_none(),"{p}");
+        }
+        assert!(inspect(r"D:\NewStudio\Title-Win64-Shipping.exe",false).unwrap().strong);
+        assert!(!inspect(r"D:\Portable\Alpha.exe",true).unwrap().strong);
+        let mut t=tracker();
+        t.db.execute("INSERT INTO preferences(title,archived) VALUES('Elden Ring',1)",[]).unwrap();
+        for n in [10,14,18] { t.scan(n,&scene(&[r"D:\Games\Elden Ring\eldenring.exe"])).unwrap(); }
+        assert!(t.detected.is_empty());
+        assert!(report(&t).unwrap().entries.is_empty());
+    }
+}

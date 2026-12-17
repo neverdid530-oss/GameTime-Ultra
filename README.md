@@ -1,12 +1,18 @@
-# GameTime Ultra • v1.7.0
+# GameTime Ultra • v1.8.0
 
 Windows x64 playtime tracker built with React, Tauri 2, Rust and bundled SQLite.
 
-## Run the portable edition
+## Install or upgrade
 
-Extract the entire Windows ZIP into one folder. Keep WebView2Loader.dll beside gametime-ultra.exe. Double-click the EXE. Windows 10/11 x64 and Microsoft Edge WebView2 Runtime required. This build is unsigned. Keep one instance open or minimized while you play. Closing the window stops tracking.
+Close GameTime, back up `%APPDATA%\app.gametime.ultra\playtime.sqlite3` and run the x64 setup EXE. The unsigned installer targets Windows 10/11 with WebView2. Version 1.8 reuses the existing database, preferences and artwork. Leave GameTime open or minimized while playing. Closing the main window stops tracking.
 
-Close older versions before upgrading. Version 1.7 reuses your existing GameTime database. No import is required. Back up your existing database before upgrading.
+## New in v1.8
+
+- **Discovered** looks for a new game when the same executable is in front for two scans, about 4–8 seconds. Automatic mode adds strong matches and puts other likely games in **For review**. Select **Ask first** to review every new title or **Off** to track only your existing library. Edit a suggested name before adding it. Pending playtime is stored separately until you approve it. Ignoring discards pending time, and **Ignored → Allow again** enables future detection.
+- **Launcher tracking** keeps the Play button separate from the session timer. Launch your game as usual. If a title in Games is missing time, open **Games → ••• → Set tracking process** and choose its running game executable. Click **Save timer**. Play keeps opening the original launcher and your existing sessions and deaths stay with the game. **Reset tracking process** restores the default rule. If Windows hides a path, enter the filename alone. A name-only rule may also count other programs with that filename.
+- **History** shows records for the selected period, including streaks, the busiest day and the longest session. Drag over the timeline or use **Pick dates**. Open **Sessions**, **Insights** or **Games** to see the details. Click a chart legend entry to highlight a game. A session crossing midnight contributes time to both days and counts once in a range covering both.
+- **Appearance → Text size** includes a slider from 85% through 150% in 5% increments. Use the arrow keys on the slider to fine-tune it. Text, menu and content scales are saved independently.
+- The tracker builds one process index per sample and reuses foreground file checks. Two ordered queries load the library and its sessions. The dashboard skips periodic refreshes while the WebView is hidden. Native tracking continues while minimized.
 
 ## New in v1.7
 
@@ -30,25 +36,27 @@ Choose **Appearance → Theme → Midnight Kawaii** for a violet sky, a sleeping
 
 - Open **Processes** in the sidebar, or choose **Add app** or **Add game**. Start the program first, then select its row. The executable and title are filled in automatically. Confirm App or Game, then save. The next tracking scan starts recording if the program is still running. Saving does not start another copy.
 - Search by name, .exe, process ID or folder. PID, CPU and memory columns are sortable. The picker refreshes every 3.5 seconds while visible. Turn off Auto refresh to freeze the list. Use Refresh for a new sample. CPU is an estimate across logical processors. Memory sums working sets, so shared memory may be counted twice.
-- Instances with the same path share one row and contribute a single tracking session. Hover for all process IDs. Separate installations can have separate rows, but each filename still has one library entry. Link updates that entry. If Windows hides a path, recording by filename is available without direct launching. You can change the binding later via •••. Choose **Browse or enter .exe** to add a program that is not currently running.
+- Instances with the same path share one row and contribute a single tracking session. Hover for all process IDs. Different installations can use the same filename when tracked by their full paths. If Windows hides a path, recording by filename is available without direct launching. You can change the binding later via •••. Choose **Browse or enter .exe** to add a program that is not currently running.
 - The process list stays local. GameTime does not send the list to SteamGridDB. Open **SteamGridDB** under Preferences or choose **••• → SteamGridDB covers** on an item. Click **Get API key**, sign in on the external site, and paste your personal key into GameTime. Choose a title, search, select a poster and click **Apply cover**. The key is cleared on exit. You can also clear it manually.
 - Both pages can be selected as your startup page in Settings.
 
 ## Quick start
 
 1. Open **Games**. Starter entries can track matching processes without a linked path. Use **Play** on an unlinked title to choose its trusted local executable, then press **Play** again to launch it. When a store requires its launcher, start the game normally and let GameTime detect the running process.
-2. Use **Add game** or drop a local .exe into the window. You can also type just a filename for tracking without launching. Use the executable of the running game. Each filename can only be tracked once. Use the ••• menu to change an existing link.
+2. Use **Add game** or drop a local .exe into the window. You can also type just a filename for tracking without launching. Use the executable of the running game. Prefer full paths for names shared by more than one game. Use the ••• menu to change an existing link.
 3. Star a favorite, search with Ctrl+K, toggle grid/list view or sort the library. The date pills use local calendar days. Library totals reflect the selected time range across the whole category. Not played and last played use lifetime history.
 4. Use **Apps** to track non-game software separately. Move an item between categories or archive it via •••. Archive hides the item and stops tracking without deleting records. Restore from Settings → Archive.
 5. **Pause tracking** stops adding time for games and apps. Processes are still detected. Resuming starts new sessions. Pausing ends on exit.
-6. **Overview** and **Insights** summarize games. **History** shows both games and apps. Sessions spanning date boundaries are clipped to the selected period. Weekday bars use local time.
+6. **Overview** and **Insights** summarize games. **History** shows games by default. Select **Include apps** to see both. Sessions spanning date boundaries are clipped to the selected period. Weekday bars use local time.
 7. Choose **Appearance** to adjust poster size, accent, wallpaper and dimming. Click a poster to change it. Local JPG, PNG and WebP images work offline. **Settings** lets you pick the startup page.
 
 ## Detection and privacy
 
 The six starter entries are detection rules, not an inventory of installed games. Five match executable names. Wuthering Waves matches Client-Win64-Shipping.exe in a path containing Wuthering Waves (spaces optional). Rebind if the executable or install folder differs. Full paths require a path match. Filename-only rules match by name. Windows may restrict paths for protected processes. No game injection or memory inspection.
 
-The process scan runs every five seconds and only writes matching game and app sessions. It counts background and idle time while the process runs. Concurrent games contribute separately. Very short sessions may be missed. Sessions end at the last positive sample. Gaps exceeding 15 seconds split sessions to avoid counting sleep. A crash preserves the last checkpoint. Back up %APPDATA%/app.gametime.ultra/playtime.sqlite3 while closed before upgrades. The database includes custom paths. Keep it private.
+The process scan runs every four seconds. For discovery it inspects the foreground executable's local path, launcher parent and common game markers, including store folders, Unreal shipping filenames, Unity data and Godot packages. Recognized launchers and common helpers are excluded from new suggestions. Detection is heuristic. Store folders can contain tools, and some unusual or protected games provide too few clues. Check **Discovered** and move or archive unwanted entries. Use **Processes** for a missed game.
+
+Discovery keeps local paths, proposed titles, detection states and pending intervals in SQLite. Pausing ends active sessions and pending intervals. Once a game is recognized, it no longer needs to stay in front. It counts background and idle time while the process runs. Concurrent games contribute separately. Very short sessions may be missed. Sessions end at the last positive sample. Gaps exceeding 15 seconds split sessions to avoid counting sleep. A crash preserves the last checkpoint. Back up %APPDATA%/app.gametime.ultra/playtime.sqlite3 while closed before upgrades. The database includes custom paths. Keep it private.
 
 ## Develop on Windows
 
@@ -81,4 +89,4 @@ Click a game and use Look up to open HowLongToBeat in your browser. Enter main-s
 
 What to play prioritizes games whose estimated remaining time fits your budget and then typical session lengths close to it. Finished and running games are omitted. Another pick cycles through the ranked results. The starter list is included even if those games aren't installed.
 
-The Nunito, Inter and Space Grotesk font licenses are included in public/. The portable ZIP also includes copies of the licenses.
+The Nunito, Inter and Space Grotesk font licenses are included in public/.

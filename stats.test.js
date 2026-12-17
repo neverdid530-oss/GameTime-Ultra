@@ -222,3 +222,119 @@ test("Midnight color and image are independent of the legacy themes", () => {
     assert.equal(other.wallpaperKey, "background");
   }
 });
+
+import { matchFiles } from "./process-list.js";
+import {
+  dayOf,
+  midnight,
+  iso,
+  columns,
+  summarize,
+  bounds,
+} from "./history-model.js";
+test("separate launch links and tracking by exact path for shared filenames", () => {
+  const a = {
+    title: "A",
+    exe: "Game.exe",
+    path: "C:/A/Launcher.exe",
+    tracking_path: "C:/A/Game.exe",
+    custom_tracking: true,
+  };
+  const b = { title: "B", exe: "Game.exe", path: "C:/B/Game.exe" };
+  const match = matchFiles([a, b]);
+  assert.equal(match("GAME.EXE", "c:\\a\\game.exe"), a);
+  assert.equal(match("Game.exe", "C:/B/game.exe"), b);
+  assert.equal(match("Launcher.exe", a.path), undefined);
+  assert.equal(match("Game.exe", "D:/C/Game.exe"), undefined);
+});
+test("generic shipping executables stay separate from Wuthering Waves", () => {
+  const wuwa = {
+    title: "Wuthering Waves",
+    exe: "Client-Win64-Shipping.exe",
+    path: null,
+  };
+  const find = matchFiles([wuwa]);
+  assert.equal(find(wuwa.exe, "C:/Games/NewWorld/" + wuwa.exe), undefined);
+  assert.equal(find(wuwa.exe, "C:/Wuthering Waves/" + wuwa.exe), wuwa);
+});
+const date = dayOf(+new Date(2026, 11, 17, 8) / 1000);
+test("calendar date picker includes local end day", () => {
+  assert.equal(iso(date), "2026-12-17");
+  assert.equal(midnight(date), +new Date(2026, 11, 17, 0) / 1000);
+  assert.deepEqual(bounds("7 days", date, 0, []), [date - 6, date]);
+  assert.deepEqual(bounds("This month", date, 0, []), [date - 16, date]);
+  assert.deepEqual(bounds("Pick dates", date, 0, [date - 2, date]), [
+    date - 2,
+    date,
+  ]);
+});
+test("daily bars split a session at local midnight without inflating count", () => {
+  const t = midnight(date);
+  const entries = [
+    { title: "A", sessions: [[t - 120, t + 240]] },
+    {
+      title: "B",
+      sessions: [
+        [t + 360, t + 480],
+        [t + 500, t + 600],
+      ],
+    },
+  ];
+  const data = summarize(entries, date - 1, date, t + 720);
+  assert.equal(data.total, 580);
+  assert.equal(data.log.length, 3);
+  assert.equal(data.longest.seconds, 360);
+  assert.equal(data.busiest.seconds, 460);
+  assert.equal(data.days.get(date - 1).seconds, 120);
+  assert.equal(data.best, 2);
+  assert.equal(data.current, 2);
+  assert.equal(data.roll, 2);
+  assert.equal(data.rank[0].game.title, "A");
+  const today = summarize(entries, date, date, t + 720);
+  assert.equal(today.total, 460);
+  assert.equal(today.log.length, 3);
+  assert.equal(summarize(entries, date - 1, date - 1, t + 720).total, 120);
+});
+test("streaks break on skipped days and compressed bars preserve game totals", () => {
+  const days = [0, 2, 3, 4, 7];
+  const games = [
+    {
+      title: "A",
+      sessions: days.map((day) => [
+        midnight(date + day),
+        midnight(date + day) + 100,
+      ]),
+    },
+  ];
+  const s = summarize(games, date, date + 10, midnight(date + 11));
+  assert.equal(s.current, 0);
+  assert.equal(s.best, 3);
+  const bins = columns(s.days, date, date + 10, 3);
+  assert.equal(bins.length, 3);
+  assert.equal(
+    bins.reduce((n, b) => n + (b.titles.get("A") || 0), 0),
+    500,
+  );
+  assert.equal(summarize([], date, date, midnight(date + 1)).total, 0);
+});
+
+test("one-year selection agrees with the library across leap day", () => {
+  const leapDate = new Date(2024, 1, 29, 12);
+  const d = dayOf(leapDate.getTime() / 1000);
+  assert.equal(midnight(bounds("1 year", d, 0, [])[0]), start(4, leapDate));
+});
+test("history measures actual seconds over local clock changes", () => {
+  for (const day of [new Date(2026, 2, 8), new Date(2026, 10, 1)]) {
+    const d = dayOf(+day / 1000),
+      a = midnight(d),
+      b = midnight(d + 1);
+    const s = summarize(
+      [{ title: "A", sessions: [[a - 30, b + 30]] }],
+      d,
+      d,
+      b + 60,
+    );
+    assert.equal(s.days.size, 1);
+    assert.equal(s.days.get(d).seconds, b - a);
+  }
+});

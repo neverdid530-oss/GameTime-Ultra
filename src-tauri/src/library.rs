@@ -7,7 +7,7 @@ pub(crate) fn exe_name(value: &str) -> bool {
         && !name.contains(['/', '\\', ':', '"', '*', '?', '<', '>', '|'])
         && !name.chars().any(char::is_control)
 }
-fn program(value: &str) -> ResultStr<(String, Option<String>)> {
+pub(crate) fn program(value: &str) -> ResultStr<(String, Option<String>)> {
     let raw = value.trim().trim_matches('"');
     if exe_name(raw) {
         return Ok((raw.into(), None));
@@ -41,6 +41,9 @@ pub fn save_program(
     }
     let (exe, path) = program(&value)?;
     let mut t = state.lock().map_err(err)?;
+    if !detection::is_launcher(&exe) || app_kind {
+        detection::available(&t.db,name,&exe,path.as_deref())?;
+    }
     let tx = t.db.transaction().map_err(err)?;
     let existing: Option<String> = tx
         .query_row(
@@ -56,9 +59,14 @@ pub fn save_program(
     if replace && existing.as_deref() != Some(name) {
         return Err("Choose an existing title".into());
     }
-    tx.execute("INSERT INTO games VALUES(?,?,?) ON CONFLICT(title) DO UPDATE SET exe=excluded.exe,path=excluded.path",params![name,exe,path]).map_err(|e|if e.to_string().contains("UNIQUE"){"This executable name is already tracked. Check your library or archived titles.".into()}else{err(e)})?;
+    let file_key=path.as_deref().map(windows_path).unwrap_or_else(||exe.clone());
+    if let Some(p)=&path {
+        tx.execute("DELETE FROM found_games WHERE key=? AND state='review'",[windows_path(p)]).map_err(err)?;
+    }
+    tx.execute("INSERT INTO games VALUES(?,?,?) ON CONFLICT(title) DO UPDATE SET exe=excluded.exe,path=excluded.path",params![name,file_key,path]).map_err(|e|if e.to_string().contains("UNIQUE"){"This executable name is already tracked. Check your library or archived titles.".into()}else{err(e)})?;
     tx.execute("INSERT INTO preferences(title,app) VALUES(?,?) ON CONFLICT(title) DO UPDATE SET app=excluded.app",params![name,app_kind]).map_err(err)?;
     tx.commit().map_err(err)?;
+    if let Some(p)=&path { t.discovery.reviewing.remove(&windows_path(p)); }
     t.live.remove(name);
     t.detected.remove(name);
     Ok(())
@@ -116,6 +124,7 @@ pub fn launch(state: State<Mutex<Tracker>>, title: String) -> ResultStr<()> {
 pub fn pause_tracking(state: State<Mutex<Tracker>>, paused: bool) -> ResultStr<()> {
     let mut t = state.lock().map_err(err)?;
     t.paused = paused;
+    t.discovery.reset();
     t.live.clear();
     Ok(())
 }

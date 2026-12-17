@@ -20,6 +20,7 @@ export function ProcessTable({
   library,
   controls,
   target,
+  trackingOnly = false,
   app = true,
   compact = false,
   active = true,
@@ -70,8 +71,11 @@ export function ProcessTable({
       game,
       app: game?.app ?? app,
       source: p,
+      trackingOnly,
       drop: p.path || p.exe,
-      back: compact ? { type: "choose", game: target, app } : null,
+      back: compact
+        ? { type: "choose", game: target, app, trackingOnly }
+        : null,
     });
   }
   return (
@@ -157,9 +161,13 @@ export function ProcessTable({
           const occupied =
             !!target && p.match && p.match.title !== target.title;
           const linked =
+            !trackingOnly &&
             p.match &&
             !p.match.archived &&
-            (!p.path || p.path.toLowerCase() === p.match.path?.toLowerCase());
+            (!p.path ||
+              p.match.tracking_path?.toLowerCase() === p.path.toLowerCase() ||
+              (!p.match.custom_tracking &&
+                p.path.toLowerCase() === p.match.path?.toLowerCase()));
           const disabled = !!occupied || !!linked;
           const action = occupied
             ? "In library"
@@ -269,12 +277,26 @@ export function ProcessDialog({ data, library, controls }) {
     <aside>
       <div className="modal processModal">
         <div className="line">
-          <h2>{game ? "Link " + game.title : app ? "Add app" : "Add game"}</h2>
+          <h2>
+            {data.trackingOnly
+              ? "Track " + game.title
+              : game
+                ? "Link " + game.title
+                : app
+                  ? "Add app"
+                  : "Add game"}
+          </h2>
           <div className="spacer" />
           <button aria-label="Close" onClick={() => controls.modal(null)}>
             <X />
           </button>
         </div>
+        {data.trackingOnly && (
+          <p>
+            Launch the game through its usual launcher, then select the running
+            game .exe. Play and your saved history stay unchanged.
+          </p>
+        )}
         <div className="line modeBar">
           <button aria-pressed={true}>
             <Activity />
@@ -282,7 +304,13 @@ export function ProcessDialog({ data, library, controls }) {
           </button>
           <button
             onClick={() =>
-              controls.modal({ type: "add", game, app, back: data })
+              controls.modal({
+                type: "add",
+                game,
+                app,
+                trackingOnly: data.trackingOnly,
+                back: data,
+              })
             }
           >
             <FolderOpen />
@@ -294,6 +322,7 @@ export function ProcessDialog({ data, library, controls }) {
           library={library}
           controls={controls}
           target={game}
+          trackingOnly={!!data.trackingOnly}
           app={app}
         />
       </div>

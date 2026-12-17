@@ -362,7 +362,44 @@ export function Options({ game: g, controls }) {
             <X />
           </button>
         </div>
-        <p className="filePath">{g.path || g.exe}</p>
+        <p className="filePath">
+          {g.app ? (
+            g.path || g.exe
+          ) : (
+            <>
+              Play · {g.path || "No path linked"}
+              <br />
+              Timer ·{" "}
+              {g.custom_tracking
+                ? g.tracking_path || g.exe
+                : g.launcher
+                  ? "Automatic game detection"
+                  : g.path || g.exe}
+            </>
+          )}
+        </p>
+        {!g.app && (
+          <button
+            onClick={() =>
+              modal({ type: "choose", game: g, app: false, trackingOnly: true })
+            }
+          >
+            <Activity />
+            Set tracking process
+          </button>
+        )}
+        {g.custom_tracking && (
+          <button
+            onClick={() =>
+              controls
+                .save({ title: g.title, value: "", trackingOnly: true })
+                .catch(controls.toast)
+            }
+          >
+            <ArrowLeft />
+            Reset tracking process
+          </button>
+        )}
         <button onClick={() => controls.grid(g)}>
           <Images />
           SteamGridDB covers
@@ -373,7 +410,11 @@ export function Options({ game: g, controls }) {
         </button>
         <button onClick={() => modal({ type: "choose", game: g, app: g.app })}>
           <Link2 />
-          {g.path ? "Change executable" : "Link executable"}
+          {g.custom_tracking
+            ? "Change Play executable"
+            : g.path
+              ? "Change executable"
+              : "Link executable"}
         </button>
         <button onClick={() => pref(g, "app", !g.app)}>
           <ArrowRightLeft />
@@ -391,10 +432,12 @@ export function Options({ game: g, controls }) {
   );
 }
 export function Program({ data, save, close, back }) {
-  const { game, drop, source } = data;
+  const { game, drop, source, trackingOnly } = data;
   const [app, setApp] = useState(data.app);
   const [title, setTitle] = useState(game?.title || source?.title || ""),
-    [value, setValue] = useState(drop || game?.path || ""),
+    [value, setValue] = useState(
+      drop || (trackingOnly ? game?.tracking_path || "" : game?.path) || "",
+    ),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
   async function browse() {
@@ -422,6 +465,7 @@ export function Program({ data, save, close, back }) {
               value,
               replace: !!game,
               appKind: app,
+              trackingOnly,
             });
           } catch (e) {
             fail(String(e));
@@ -436,7 +480,13 @@ export function Program({ data, save, close, back }) {
               <ArrowLeft />
             </button>
           )}
-          <h2>{game ? "Link executable" : "Add " + (app ? "app" : "game")}</h2>
+          <h2>
+            {trackingOnly
+              ? "Set tracking process"
+              : game
+                ? "Link executable"
+                : "Add " + (app ? "app" : "game")}
+          </h2>
           <div className="spacer" />
           <button type="button" onClick={close} aria-label="Close">
             <X />
@@ -473,15 +523,17 @@ export function Program({ data, save, close, back }) {
           </div>
         )}
         <p>
-          {game
-            ? "Choose a trusted .exe for " +
-              game.title +
-              ". This will keep your history."
-            : source
-              ? source.path
-                ? "The executable was filled in from the running process."
-                : "Windows did not provide a local path. GameTime will track this filename."
-              : "Choose the program you want timed, including its .exe extension."}
+          {trackingOnly
+            ? "Select the game itself after launching it. This changes only the timer."
+            : game
+              ? "Choose a trusted .exe for " +
+                game.title +
+                ". This will keep your history."
+              : source
+                ? source.path
+                  ? "The executable was filled in from the running process."
+                  : "Windows did not provide a local path. GameTime will track this filename."
+                : "Choose the program you want timed, including its .exe extension."}
         </p>
         <label className="field">
           Title
@@ -510,14 +562,20 @@ export function Program({ data, save, close, back }) {
           </button>
         )}
         <p>
-          {source
-            ? "Saving starts tracking on the next scan. Nothing will launch."
-            : "A full path also enables launching. A filename alone enables tracking."}
+          {trackingOnly
+            ? "A full path matches one installation. A filename matches any process using that name."
+            : source
+              ? "Saving starts tracking on the next scan. Nothing will launch."
+              : "A full path also enables launching. A filename alone enables tracking."}
         </p>
         {error && <p role="alert">{error}</p>}
         <button className="primary" disabled={busy}>
           <Check size={17} />
-          {game ? "Save link" : "Add " + (app ? "app" : "game")}
+          {trackingOnly
+            ? "Save timer"
+            : game
+              ? "Save link"
+              : "Add " + (app ? "app" : "game")}
         </button>
       </form>
     </aside>

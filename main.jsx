@@ -1,6 +1,6 @@
 import { ProcessTable, ProcessDialog } from "./Processes";
 import { SteamGrid } from "./SteamGrid";
-import { ListTree, Images } from "lucide-react";
+import { ListTree, Images, Radar } from "lucide-react";
 import React, { useEffect, useState, useRef, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { Counter, Details, Picker, enrich } from "./extras";
 import { Library, Options, Program } from "./library";
-import { Insights, Timeline } from "./pages";
+import { Insights } from "./pages";
 import { Trophy, Users } from "lucide-react";
 import { Achievements } from "./Achievements";
 import { Launchers } from "./Launchers";
@@ -32,11 +32,15 @@ import "./upgrade.css";
 import { NightSky, NightLogo, NightCharm } from "./NightSky";
 import { themeDefaults, themePalette } from "./themes";
 import "./midnight.css";
+import { Discovery } from "./Discovery";
+import { HistoryView } from "./HistoryView";
+import "./activity.css";
 const sections = [
   ["Overview", LayoutDashboard],
   ["Games", Gamepad2],
   ["Apps", Monitor],
   ["Processes", ListTree],
+  ["Discovered", Radar],
   ["History", History],
   ["Insights", ChartNoAxesColumn],
   ["Achievements", Trophy],
@@ -72,6 +76,7 @@ function App() {
     })),
     [page, navigate] = useState(settings.home),
     [items, update] = useState([]),
+    [suggestions, setSuggestions] = useState(0),
     [popup, modal] = useState(null),
     [artTitle, setArtTitle] = useState(""),
     [rev, bump] = useState(0),
@@ -120,7 +125,8 @@ function App() {
     try {
       const data = await invoke("dashboard");
       if (id === seq.current) {
-        update(data);
+        update(data.games ?? data);
+        setSuggestions(data.suggestions ?? 0);
         status("Tracking active");
       }
     } catch (e) {
@@ -136,9 +142,14 @@ function App() {
   }
   useEffect(() => {
     load();
-    const poll = setInterval(load, 2500);
+    const reloadVisible = () => {
+      if (!document.hidden) load();
+    };
+    const poll = setInterval(reloadVisible, 4000);
+    document.addEventListener("visibilitychange", reloadVisible);
     const drops = setInterval(async () => {
       if (
+        document.hidden ||
         active.current.popup ||
         pending.current ||
         document.querySelector(".accountDialog")
@@ -160,12 +171,28 @@ function App() {
     document.addEventListener("keydown", key);
     return () => {
       clearInterval(poll);
+      document.removeEventListener("visibilitychange", reloadVisible);
       clearInterval(drops);
       document.removeEventListener("keydown", key);
       clearTimeout(timer.current);
     };
   }, []);
   async function save(data) {
+    if (data.trackingOnly) {
+      await invoke("set_tracking", {
+        title: data.title,
+        value: data.value || null,
+      });
+      await load();
+      modal(null);
+      toast(
+        data.value
+          ? "Tracking process saved. Play still opens the original program."
+          : "Tracking reset.",
+      );
+      return;
+    }
+    delete data.trackingOnly;
     await invoke("save_program", data);
     bump((v) => v + 1);
     await load();
@@ -219,6 +246,7 @@ function App() {
   }
   const controls = {
     midnight,
+    save,
     modal,
     toast,
     reload: load,
@@ -245,7 +273,7 @@ function App() {
     games = visible.filter((g) => !g.app),
     apps = visible.filter((g) => g.app);
   const isApp = page === "Apps",
-    analytics = ["History", "Insights", "Overview"].includes(page);
+    analytics = ["Insights", "Overview"].includes(page);
   const channels = accent
     .slice(1)
     .match(/../g)
@@ -260,6 +288,7 @@ function App() {
   return (
     <main
       data-theme={settings.theme}
+      data-large={settings.text >= 135}
       data-photo={!!background}
       style={{
         "--text": settings.text / 100,
@@ -293,7 +322,7 @@ function App() {
           <div>
             GameTime
             <small>
-              ULTRA <span>v1.7</span>
+              ULTRA <span>v1.8</span>
             </small>
           </div>
         </div>
@@ -311,6 +340,9 @@ function App() {
               >
                 <Icon size={18} />
                 <span>{navLabel(name)}</span>
+                {name === "Discovered" && suggestions > 0 && (
+                  <small>{suggestions}</small>
+                )}
                 {name === "Games" && <small>{games.length}</small>}
                 {name === "Apps" && apps.length > 0 && (
                   <small>{apps.length}</small>
@@ -372,6 +404,9 @@ function App() {
               app={isApp}
             />
           )}
+          {page === "Discovered" && (
+            <Discovery controls={controls} games={list} paused={paused} />
+          )}
           {page === "Processes" && (
             <>
               <p className="processIntro">
@@ -418,9 +453,7 @@ function App() {
               archived={list.filter((g) => g.archived)}
             />
           )}
-          {page === "History" && (
-            <Timeline games={visible} from={from} to={to} />
-          )}
+          {page === "History" && <HistoryView library={visible} now={to} />}
           {["Insights", "Overview"].includes(page) && (
             <Insights
               {...{ games, from, to, controls, go }}

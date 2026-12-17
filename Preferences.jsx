@@ -397,6 +397,22 @@ export function Preferences({
                   ["menu", "Menu size", "Resize the main navigation sidebar."],
                 ].map(([k, label, desc]) => (
                   <Row key={k} name={label} desc={desc}>
+                    {k === "text" && (
+                      <label className="sizeSlider">
+                        <input
+                          aria-label="Fine text size"
+                          type="range"
+                          min={85}
+                          max={150}
+                          step={5}
+                          value={s.text}
+                          onChange={(e) =>
+                            change("text", Number(e.target.value))
+                          }
+                        />
+                        <output>{s.text}%</output>
+                      </label>
+                    )}
                     <Options
                       label={label}
                       value={s[k]}
@@ -515,7 +531,7 @@ export function Preferences({
                   name="GameTime Ultra"
                   desc="Windows desktop · Tauri, React and SQLite"
                 >
-                  <b>v1.7.0</b>
+                  <b>v1.8.0</b>
                 </Row>
                 <Row
                   name="Database backup"

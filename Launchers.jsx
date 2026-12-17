@@ -1,3 +1,4 @@
+import { matchFiles } from "./process-list";
 import { createPortal } from "react-dom";
 import React, { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -84,7 +85,7 @@ function Account({ service, library, profiles, store, close, controls }) {
         problems.push(title + " shares an executable with another selection.");
         continue;
       }
-      const byFile = library.find((g) => same(g.exe, file)),
+      const byFile = matchFiles(library)(file, path),
         byName = library.find((g) => same(g.title, title));
       if (
         (byFile && byName && byFile !== byName) ||

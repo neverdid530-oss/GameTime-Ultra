@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod detection;
 mod features;
 mod launchers;
 mod library;
@@ -25,6 +26,7 @@ fn windows_path(raw: &str) -> String {
 }
 struct Tracker {
     db: Connection,
+    discovery: detection::Discovery,
     live: HashMap<String, i64>,
     pending: std::collections::VecDeque<String>,
     paused: bool,
@@ -39,6 +41,9 @@ struct Game {
     title: String,
     exe: String,
     path: Option<String>,
+    tracking_path: Option<String>,
+    custom_tracking: bool,
+    launcher: bool,
     favorite: bool,
     app: bool,
     archived: bool,
@@ -63,6 +68,7 @@ impl Tracker {
  ('Genshin Impact','GenshinImpact.exe',NULL),
  ('Elden Ring','eldenring.exe',NULL);").map_err(err)?;
         Ok(Self {
+            discovery: detection::Discovery::init(&db)?,
             db,
             live: HashMap::new(),
             pending: Default::default(),
@@ -74,6 +80,7 @@ impl Tracker {
             error: None,
         })
     }
+    #[cfg(test)]
     fn rules(&self, include_archived: bool) -> ResultStr<Vec<(String, String, Option<String>)>> {
         let mut q = self
             .db
@@ -116,60 +123,78 @@ impl Tracker {
         Ok(())
     }
 }
-#[tauri::command]
-fn dashboard(state: State<Mutex<Tracker>>) -> ResultStr<Vec<Game>> {
-    let t = state.lock().map_err(err)?;
-    snapshot(&t)
+#[derive(serde::Serialize)]
+struct Dashboard {
+    games: Vec<Game>,
+    suggestions: i64,
 }
+
+#[tauri::command]
+fn dashboard(state: State<Mutex<Tracker>>) -> ResultStr<Dashboard> {
+    let t = state.lock().map_err(err)?;
+    let suggestions = t.db.query_row("SELECT count(*) FROM found_games WHERE state='review'", [], |r|r.get(0)).map_err(err)?;
+    Ok(Dashboard { games:snapshot(&t)?, suggestions })
+}
+
+// Two ordered queries per refresh, regardless of library size.
 fn snapshot(t: &Tracker) -> ResultStr<Vec<Game>> {
     if let Some(e) = &t.error {
         return Err(e.clone());
     }
-    let mut q = t
-        .db
-        .prepare("SELECT start,stop FROM sessions WHERE title=? AND stop>start ORDER BY start DESC")
-        .map_err(err)?;
-    t.rules(true)?
-        .into_iter()
-        .map(|(title, exe, path)| {
-            let sessions = q
-                .query_map([&title], |r| Ok((r.get(0)?, r.get(1)?)))
-                .map_err(err)?
-                .collect::<Result<_, _>>()
-                .map_err(err)?;
-            let (favorite, archived, app, deaths) =
-                t.db.query_row(
-                    "SELECT coalesce(favorite,0),coalesce(archived,0),coalesce(app,0),coalesce(n,0)
- FROM games LEFT JOIN preferences USING(title) LEFT JOIN deaths USING(title)
- WHERE games.title=?",
-                    [&title],
-                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-                )
-                .map_err(err)?;
-            let active_seconds = t
-                .live
-                .get(&title)
-                .map(|id| {
-                    t.db.query_row("SELECT stop-start FROM sessions WHERE id=?", [id], |r| {
-                        r.get::<_, i64>(0)
-                    })
-                })
-                .transpose()
-                .map_err(err)?;
-            Ok(Game {
-                active_seconds,
-                path,
-                favorite,
-                archived,
-                app,
-                deaths,
-                live: t.detected.contains(&title),
-                title,
-                exe,
-                sessions,
-            })
-        })
-        .collect()
+    let mut q=t.db.prepare_cached("SELECT g.title,g.exe,g.path,coalesce(p.favorite,0),coalesce(p.archived,0),
+        coalesce(p.app,0),coalesce(d.n,0),o.exe,o.path
+        FROM games g LEFT JOIN preferences p ON p.title=g.title
+        LEFT JOIN deaths d ON d.title=g.title LEFT JOIN tracking_override o ON o.title=g.title
+        ORDER BY g.title").map_err(err)?;
+    let mut games=q.query_map([],|r|{
+        let title:String=r.get(0)?;
+        let original:String=r.get(1)?;
+        let path:Option<String>=r.get(2)?;
+        let tracked:Option<String>=r.get(7)?;
+        let custom_tracking=tracked.is_some();
+        let tracking_path=if custom_tracking { r.get(8)? } else { path.clone() };
+        let launcher=detection::is_launcher(detection::basename(&original));
+        let exe=tracked.unwrap_or_else(||detection::basename(&original).to_owned());
+        Ok(Game{live:t.detected.contains(&title),title,exe,path,tracking_path,custom_tracking,launcher,
+            favorite:r.get(3)?,archived:r.get(4)?,app:r.get(5)?,deaths:r.get(6)?,
+            active_seconds:None,sessions:Vec::new()})
+    }).map_err(err)?.collect::<Result<Vec<_>,_>>().map_err(err)?;
+    let mut q=t.db.prepare_cached("SELECT title,id,start,stop FROM sessions ORDER BY title,start DESC").map_err(err)?;
+    let mut rows=q.query([]).map_err(err)?;
+    let positions:HashMap<String,usize>=games.iter().enumerate().map(|(i,g)|(g.title.clone(),i)).collect();
+    while let Some(row)=rows.next().map_err(err)? {
+        let title:String=row.get(0).map_err(err)?;
+        let Some(&i)=positions.get(&title) else {continue};
+        let id:i64=row.get(1).map_err(err)?;
+        let start:i64=row.get(2).map_err(err)?;
+        let end:i64=row.get(3).map_err(err)?;
+        if end>start { games[i].sessions.push((start,end)); }
+        if t.live.get(&title)==Some(&id){games[i].active_seconds=Some(end-start);}
+    }
+    Ok(games)
+}
+
+#[tauri::command]
+fn discovery_report(state:State<Mutex<Tracker>>) -> ResultStr<detection::Report> {
+    let t=state.lock().map_err(err)?;
+    detection::report(&t)
+}
+#[tauri::command]
+fn discovery_change(state:State<Mutex<Tracker>>, action:String, key:String, value:String) -> ResultStr<()> {
+    state.lock().map_err(err)?.discovery_change(&action,&key,&value)
+}
+#[tauri::command]
+fn set_tracking(state:State<Mutex<Tracker>>, title:String, value:Option<String>) -> ResultStr<()> {
+    let binding=value.as_deref().map(library::program).transpose()?;
+    let mut t=state.lock().map_err(err)?;
+    if let Some((exe,path))=binding {
+        detection::set_override(&mut t,&title,&exe,path.as_deref())
+    } else {
+        t.db.execute("DELETE FROM tracking_override WHERE title=?",[&title]).map_err(err)?;
+        t.live.remove(&title);
+        t.detected.remove(&title);
+        Ok(())
+    }
 }
 #[tauri::command]
 async fn running_processes() -> ResultStr<Vec<processes::Program>> {
@@ -261,55 +286,37 @@ fn main() {
             let handle = app.handle().clone();
             std::thread::spawn(move || {
                 let mut sys = System::new();
+                let mut scanner=detection::Scanner::default();
                 loop {
                     sys.refresh_processes_specifics(
                         ProcessesToUpdate::All,
                         true,
-                        ProcessRefreshKind::nothing().with_exe(UpdateKind::Always),
+                        ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet),
                     );
+                    let state=handle.state::<Mutex<Tracker>>();
+                    let enabled={
+                        let t=state.lock().unwrap();
+                        !t.paused && t.discovery.mode!="off"
+                    };
+                    let index=scanner.sample(&sys,enabled);
                     let now = SystemTime::now()
                         .duration_since(UNIX_EPOCH)
                         .unwrap_or_default()
                         .as_secs() as i64;
                     {
-                        let state = handle.state::<Mutex<Tracker>>();
-                        let mut t = state.lock().unwrap();
-                        let result = t.rules(false).and_then(|rules| {
-                            let running = rules
-                                .into_iter()
-                                .filter(|(_, exe, path)| {
-                                    sys.processes().values().any(|p| {
-                                        p.name().to_string_lossy().eq_ignore_ascii_case(exe)
-                                            && match path {
-                                                Some(full) => p.exe().is_some_and(|f| {
-                                                    windows_path(&f.to_string_lossy())
-                                                        == windows_path(full)
-                                                }),
-                                                None if exe == "Client-Win64-Shipping.exe" => {
-                                                    p.exe().is_some_and(|f| {
-                                                        f.to_string_lossy()
-                                                            .to_lowercase()
-                                                            .replace(' ', "")
-                                                            .contains("wutheringwaves")
-                                                    })
-                                                }
-                                                None => true,
-                                            }
-                                    })
-                                })
-                                .map(|r| r.0)
-                                .collect();
-                            t.tick(now, running)
-                        });
-                        t.error = result.err();
+                        let mut t=state.lock().unwrap();
+                        t.error=t.scan(now,&index).err();
                     }
-                    std::thread::sleep(Duration::from_secs(5))
+                    std::thread::sleep(Duration::from_secs(4))
                 }
             });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             dashboard,
+            discovery_report,
+            discovery_change,
+            set_tracking,
             startup,
             discover_games,
             running_processes,

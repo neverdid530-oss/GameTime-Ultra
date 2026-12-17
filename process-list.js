@@ -24,12 +24,39 @@ export function processTitle(exe) {
     base.charAt(0).toUpperCase() + base.slice(1)
   );
 }
+export function matchFiles(library) {
+  const paths = new Map(),
+    names = new Map();
+  const normalize = (s) =>
+    s.toLowerCase().replaceAll("/", String.fromCharCode(92));
+  for (const g of library) {
+    const path = "tracking_path" in g ? g.tracking_path : g.path;
+    if (path) paths.set(normalize(path), g);
+    else names.set(g.exe.toLowerCase(), g);
+  }
+  return (exe, path) => {
+    const exact = path && paths.get(normalize(path));
+    if (exact) return exact;
+    const match = names.get(exe.toLowerCase());
+    if (
+      path &&
+      match &&
+      !match.custom_tracking &&
+      !match.app &&
+      /^(wuthering\s*waves|wuwa)$/i.test(match.title) &&
+      exe.toLowerCase() === "client-win64-shipping.exe" &&
+      !/wuthering\s*waves/i.test(path)
+    )
+      return undefined;
+    return match;
+  };
+}
 export function processRows(samples, library, search, filter, sort, desc) {
   const term = search.trim().toLowerCase();
-  const tracked = new Map(library.map((g) => [g.exe.toLowerCase(), g]));
+  const tracked = matchFiles(library);
   return samples
     .map((p) => {
-      const match = tracked.get(p.exe.toLowerCase());
+      const match = tracked(p.exe, p.path);
       return { ...p, match, title: match?.title || processTitle(p.exe) };
     })
     .filter(
