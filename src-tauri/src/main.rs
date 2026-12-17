@@ -153,8 +153,10 @@ fn snapshot(t: &Tracker) -> ResultStr<Vec<Game>> {
         let tracked:Option<String>=r.get(7)?;
         let custom_tracking=tracked.is_some();
         let tracking_path=if custom_tracking { r.get(8)? } else { path.clone() };
-        let launcher=detection::is_launcher(detection::basename(&original));
-        let exe=tracked.unwrap_or_else(||detection::basename(&original).to_owned());
+        // The database key is normalized for matching. Preserve the actual filename in the UI.
+        let filename = detection::basename(path.as_deref().unwrap_or(original.as_str()));
+        let launcher = detection::is_launcher(filename);
+        let exe = tracked.unwrap_or_else(|| filename.to_owned());
         Ok(Game{live:t.detected.contains(&title),title,exe,path,tracking_path,custom_tracking,launcher,
             favorite:r.get(3)?,archived:r.get(4)?,app:r.get(5)?,deaths:r.get(6)?,
             active_seconds:None,sessions:Vec::new()})
