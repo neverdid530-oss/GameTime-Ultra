@@ -1,5 +1,5 @@
 import { ProcessTable, ProcessDialog } from "./Processes";
-import { Hero,Wellbeing } from "./Ultimate";
+import { Hero,Wellbeing } from "./Ultimate.jsx";
 import { SteamGrid, Keys } from "./SteamGrid";
 import { ListTree, Images, Radar } from "lucide-react";
 import React, { useEffect, useState, useRef, useMemo } from "react";

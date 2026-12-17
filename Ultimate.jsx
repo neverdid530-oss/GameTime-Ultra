@@ -1,6 +1,6 @@
 import React,{useState,useEffect} from 'react'
 import {invoke} from '@tauri-apps/api/core'
-import {activity,hours,fonts} from './ultimate'
+import {activity,hours,fonts} from './ultimate.js'
 import {hidden} from './display'
 import {Art} from './library'
 import {last} from './stats'

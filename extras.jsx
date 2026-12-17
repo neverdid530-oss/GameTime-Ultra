@@ -1,4 +1,4 @@
-import {Studio} from "./Studio"; import {About} from "./Ultimate";
+import {Studio} from "./Studio"; import {About} from "./Ultimate.jsx";
 import { hidden, coverWidth } from "./display";
 import { Art } from "./library";
 import { resizePhoto } from "./pages";

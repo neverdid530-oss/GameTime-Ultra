@@ -1,6 +1,6 @@
 import React,{useState,useEffect} from 'react'
 import {invoke} from '@tauri-apps/api/core'
-import {fonts,hours} from './ultimate'
+import {fonts,hours} from './ultimate.js'
 import {Cat,Skull,Timer} from 'lucide-react'
 const styles=['Minimal','Neko Midnight','Neko Cloud','Glass','Performance']
 const fields=['Title','Session','Total','Deaths','Clock','CPU / RAM','Mascot']
