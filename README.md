@@ -1,10 +1,18 @@
-# GameTime Ultra • v1.8.0
+# GameTime Ultra • v1.9.0
 
 Windows x64 playtime tracker built with React, Tauri 2, Rust and bundled SQLite.
 
 ## Install or upgrade
 
-Close GameTime, back up `%APPDATA%\app.gametime.ultra\playtime.sqlite3` and run the x64 setup EXE. The unsigned installer targets Windows 10/11 with WebView2. Version 1.8 reuses the existing database, preferences and artwork. Leave GameTime open or minimized while playing. Closing the main window stops tracking.
+Close GameTime, back up `%APPDATA%\app.gametime.ultra\playtime.sqlite3` and run the x64 setup EXE. The unsigned installer targets Windows 10/11 with WebView2. Version 1.9 reuses the existing database, preferences and artwork. Leave GameTime open or minimized while playing. Closing the main window stops tracking.
+
+## New in v1.9
+
+- **Now Playing** shows the latest active game, a session clock, recent sessions, spending and daily stats. When multiple games run you can switch between them. Without a running game, choose a library title to launch or link. Select it as your start page under Settings → General.
+- **Heatmap** shows daily activity by calendar year. Select any past day for per-game totals. The four active shades represent under 30 minutes, 30–59 minutes, 1–3 hours and 3 hours or more.
+- **Wrapped** ranks your top five games for a month or year. Choose Save PNG for a local 1200 × 800 card. It includes game titles and activity, and excludes purchase records and installation paths. No automatic sharing.
+- **Spending** accepts manual purchases in RM. Edit, delete or filter them by game and month. Hourly cost divides total spending by recorded hours for the same filters. All games includes every tracked game, including ones with no purchases. Heatmap, Wrapped and Spending include archived games and exclude apps. Purchases live in local WebView storage alongside display preferences. Clearing app storage erases them. The SQLite session database backup does not cover purchases.
+- **Appearance → Dynamic themes** optionally changes accent color based on the most recently started active game's title. Games can share a palette color. Closing the games restores your saved accent.
 
 ## New in v1.8
 

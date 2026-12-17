@@ -52,6 +52,10 @@ export function coverWidth() {
   return { Standard: 420, Sharp: 640, Sharpest: 900 }[view.quality] || 420;
 }
 const ms = {
+  "Now Playing": "Sedang dimainkan",
+  Heatmap: "Peta haba",
+  Wrapped: "Sorotan",
+  Spending: "Perbelanjaan",
   Overview: "Ringkasan",
   Games: "Permainan",
   Apps: "Aplikasi",

@@ -35,13 +35,21 @@ import "./midnight.css";
 import { Discovery } from "./Discovery";
 import { HistoryView } from "./HistoryView";
 import "./activity.css";
+import { Radio, CalendarDays, Wallet, Sparkles } from "lucide-react";
+import { Companion } from "./Companion";
+import { gameAccent, runningGame } from "./companion-model";
+import "./companion.css";
 const sections = [
+  ["Now Playing", Radio],
   ["Overview", LayoutDashboard],
   ["Games", Gamepad2],
   ["Apps", Monitor],
   ["Processes", ListTree],
   ["Discovered", Radar],
   ["History", History],
+  ["Heatmap", CalendarDays],
+  ["Wrapped", Sparkles],
+  ["Spending", Wallet],
   ["Insights", ChartNoAxesColumn],
   ["Achievements", Trophy],
   ["Launcher accounts", Users],
@@ -88,7 +96,7 @@ function App() {
   const { midnight, defaultAccent, accentKey, wallpaperKey } = themePalette(
     settings.theme,
   );
-  const accent = localStorage.getItem(accentKey) || defaultAccent;
+  const baseAccent = localStorage.getItem(accentKey) || defaultAccent;
   const background = useMemo(
     () => localStorage.getItem(wallpaperKey) || "",
     [wallpaperKey, rev],
@@ -274,6 +282,9 @@ function App() {
     apps = visible.filter((g) => g.app);
   const isApp = page === "Apps",
     analytics = ["Insights", "Overview"].includes(page);
+  const activeGame = runningGame(games);
+  const accent =
+    settings.dynamic && activeGame ? gameAccent(activeGame.title) : baseAccent;
   const channels = accent
     .slice(1)
     .match(/../g)
@@ -322,7 +333,7 @@ function App() {
           <div>
             GameTime
             <small>
-              ULTRA <span>v1.8</span>
+              ULTRA <span>v1.9</span>
             </small>
           </div>
         </div>
@@ -440,7 +451,7 @@ function App() {
               {...{
                 settings,
                 change,
-                accent,
+                accent: baseAccent,
                 defaultAccent,
                 pick,
                 background,
@@ -451,6 +462,17 @@ function App() {
                 sections,
               }}
               archived={list.filter((g) => g.archived)}
+            />
+          )}
+          {["Now Playing", "Heatmap", "Wrapped", "Spending"].includes(page) && (
+            <Companion
+              key={page}
+              page={page}
+              games={list.filter((g) => !g.app)}
+              now={to}
+              controls={controls}
+              paused={paused}
+              go={go}
             />
           )}
           {page === "History" && <HistoryView library={visible} now={to} />}

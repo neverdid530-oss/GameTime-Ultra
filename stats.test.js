@@ -338,3 +338,46 @@ test("history measures actual seconds over local clock changes", () => {
     assert.equal(s.days.get(d).seconds, b - a);
   }
 });
+
+import {
+  sen,
+  spending,
+  intensity,
+  period,
+  gameAccent,
+  runningGame,
+} from "./companion-model.js";
+test("RM purchases count exact sen and reject negatives or fractions of a sen", () => {
+  assert.equal(sen("130.4"), 13040);
+  for (const bad of ["0", "NaN", "-1", "1.005", "1e8", ""])
+    assert.equal(sen(bad), 0);
+  const rows = [
+    { title: "A", date: "2026-12-10", amount: sen("1.01") },
+    { title: "A", date: "2026-11-01", amount: sen("2") },
+    { title: "B", date: "2026-12-10", amount: sen("0.1") },
+  ];
+  assert.equal(spending(rows, "A", "2026-12").total, 101);
+  assert.equal(spending(rows, "", "2026-12").total, 111);
+  assert.equal(spending(rows, "A", "").total, 301);
+});
+test("recap periods and heatmap thresholds", () => {
+  const [a, b] = period(2024, 2);
+  assert.equal(b - a + 1, 29);
+  assert.equal(iso(b), "2024-02-29");
+  assert.equal(iso(period(2026)[1]), "2026-12-31");
+  assert.deepEqual([0, 1, 1800, 3600, 10800].map(intensity), [0, 1, 2, 3, 4]);
+});
+test("dynamic theme follows newest live game regardless of sorting", () => {
+  const a = { title: "A", live: true, active_seconds: 10 },
+    b = { title: "B", live: true, active_seconds: 100 };
+  assert.equal(runningGame([b, a]), a);
+  assert.equal(runningGame([a, b]), a);
+  assert.notEqual(gameAccent("A"), gameAccent("B"));
+  assert.equal(
+    runningGame([
+      { ...a, archived: true },
+      { ...b, live: false },
+    ]),
+    undefined,
+  );
+});

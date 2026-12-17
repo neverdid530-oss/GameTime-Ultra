@@ -245,6 +245,24 @@ async fn discover_games(service: String, custom: bool) -> ResultStr<Option<launc
         .map_err(err)?
         .map(Some)
 }
+#[tauri::command]
+async fn save_recap(png: Vec<u8>) -> ResultStr<bool> {
+    if png.len() > 8_000_000 || !png.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return Err("Invalid recap image.".into());
+    }
+    let Some(file) = rfd::AsyncFileDialog::new()
+        .set_file_name("GameTime-Wrapped.png")
+        .add_filter("PNG image", &["png"])
+        .save_file().await else { return Ok(false) };
+    if !file.path().extension().is_some_and(|e| e.eq_ignore_ascii_case("png")) {
+        return Err("Choose a .png file.".into());
+    }
+    let path = file.path().to_owned();
+    tauri::async_runtime::spawn_blocking(move || std::fs::write(path, png))
+        .await.map_err(err)?.map_err(err)?;
+    Ok(true)
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
@@ -315,6 +333,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            save_recap,
             dashboard,
             discovery_report,
             discovery_change,

@@ -98,7 +98,7 @@ const groups = [
   [
     "Appearance",
     Palette,
-    "theme light dark dusk midnight kawaii pink wallpaper background font text color menu content size poster quality dimming",
+    "theme dynamic light dark dusk midnight kawaii pink wallpaper background font text color menu content size poster quality dimming",
   ],
   ["Shortcuts", Keyboard, "hotkeys keyboard counter overlay search"],
   ["Archive", Archive, "library restore hidden games"],
@@ -343,6 +343,16 @@ export function Preferences({
                   </div>
                 </Row>
                 <Row
+                  name="Dynamic themes"
+                  desc="Give each running game its own accent. Your saved color returns when all games close."
+                >
+                  <Toggle
+                    name="Dynamic themes"
+                    value={!!s.dynamic}
+                    set={set("dynamic")}
+                  />
+                </Row>
+                <Row
                   name="Accent color"
                   desc="Choose a preset or mix your own."
                 >
@@ -531,7 +541,7 @@ export function Preferences({
                   name="GameTime Ultra"
                   desc="Windows desktop · Tauri, React and SQLite"
                 >
-                  <b>v1.8.0</b>
+                  <b>v1.9.0</b>
                 </Row>
                 <Row
                   name="Database backup"
