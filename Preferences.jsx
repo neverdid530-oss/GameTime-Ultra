@@ -17,7 +17,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { clock, formatDate, number, navLabel } from "./display";
-import { MIDNIGHT, PINK } from "./themes";
+import { themePalette, MIDNIGHT, PINK } from "./themes";
 import { resizePhoto } from "./pages";
 
 function Options({ label, value, choices, set }) {
@@ -118,6 +118,7 @@ export function Preferences({
   go,
   sections,
 }) {
+  const [presetName, setPreset] = useState("");
   const [tab, choose] = useState(
       page === "Appearance" ? "Appearance" : "General",
     ),
@@ -329,7 +330,9 @@ export function Preferences({
                       ["Dark", Moon],
                       ["Light", Sun],
                       ["Dusk", Stars],
-                      [MIDNIGHT, Heart],["Neko Midnight",Heart],["Neko Cloud",Sun],
+                      [MIDNIGHT, Heart],
+                      ["Neko Midnight", Heart],
+                      ["Neko Cloud", Sun],
                     ].map(([label, I]) => (
                       <button
                         key={label}
@@ -353,6 +356,93 @@ export function Preferences({
                   </div>
                 </Row>
                 <Row
+                  name="Theme presets"
+                  desc="Save your current colors, type, spacing and effects."
+                >
+                  <input
+                    style={{ maxWidth: 150 }}
+                    placeholder="Preset name"
+                    value={presetName}
+                    onChange={(e) => setPreset(e.target.value)}
+                  />
+                  <button
+                    onClick={() => {
+                      const name = presetName.trim();
+                      if (name) {
+                        try {
+                          localStorage.setItem(
+                            "preset:" + name,
+                            JSON.stringify({
+                              style: Object.fromEntries(
+                                [
+                                  "theme",
+                                  "font",
+                                  "text",
+                                  "content",
+                                  "menu",
+                                  "glass",
+                                  "dim",
+                                  "curve",
+                                  "blur",
+                                  "motion",
+                                ].map((k) => [k, s[k]]),
+                              ),
+                              accent,
+                            }),
+                          );
+                          controls.toast("Saved " + name);
+                        } catch {
+                          fail("Preset storage full");
+                        }
+                      }
+                    }}
+                  >
+                    Save preset
+                  </button>
+                  <select
+                    aria-label="Restore preset"
+                    value=""
+                    onChange={(e) => {
+                      const { style, accent } = JSON.parse(
+                        localStorage.getItem(e.target.value),
+                      );
+                      localStorage.setItem(
+                        themePalette(style.theme).accentKey,
+                        accent,
+                      );
+                      change(style);
+                    }}
+                  >
+                    <option disabled value="">
+                      Restore…
+                    </option>
+                    {Object.keys(localStorage)
+                      .filter((k) => k.startsWith("preset:"))
+                      .map((k) => (
+                        <option key={k} value={k}>
+                          {k.slice(7)}
+                        </option>
+                      ))}
+                  </select>
+                </Row>
+                {["blur", "curve"].map((k) => (
+                  <Row
+                    key={k}
+                    name={
+                      k === "blur" ? "Wallpaper blur" : "Card corner radius"
+                    }
+                    desc={(s[k] ?? (k === "blur" ? 0 : 16)) + " px"}
+                  >
+                    <input
+                      type="range"
+                      min="0"
+                      max="32"
+                      value={s[k] ?? (k === "blur" ? 0 : 16)}
+                      onChange={(e) => change(k, Number(e.target.value))}
+                    />
+                  </Row>
+                ))}
+                <Row
                   name="Interface font"
                   desc="Nunito, Inter and Space are bundled. Other fonts use installed system copies."
                 >
@@ -361,7 +451,14 @@ export function Preferences({
                     "Nunito",
                     "Inter",
                     "Space",
-                    "Segoe UI","Poppins","Manrope","Outfit","Quicksand","JetBrains Mono","Consolas","Georgia",
+                    "Segoe UI",
+                    "Poppins",
+                    "Manrope",
+                    "Outfit",
+                    "Quicksand",
+                    "JetBrains Mono",
+                    "Consolas",
+                    "Georgia",
                   ])}
                 </Row>
                 <Row

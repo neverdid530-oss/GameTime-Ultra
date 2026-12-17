@@ -17,18 +17,21 @@ const icons = {
   game: Star,
   monthly: CalendarDays,
   games: Gamepad2,
-  sessions: Timer,streak:CalendarDays,
+  sessions: Timer,
+  streak: CalendarDays,
 };
 const caption = (l) =>
-  l.kind==="streak"?l.goal+" consecutive days":l.kind === "game"
-    ? l.title + " · " + number(l.goal) + l.unit
-    : l.kind === "sessions"
-      ? number(l.goal) + (l.goal === 1 ? " session" : " sessions")
-      : l.kind === "games"
-        ? number(l.goal) + (l.goal === 1 ? " game played" : " games played")
-        : number(l.goal) +
-          "h " +
-          (l.kind === "monthly" ? "this month" : "in total");
+  l.kind === "streak"
+    ? l.goal + " consecutive days"
+    : l.kind === "game"
+      ? l.title + " · " + number(l.goal) + l.unit
+      : l.kind === "sessions"
+        ? number(l.goal) + (l.goal === 1 ? " session" : " sessions")
+        : l.kind === "games"
+          ? number(l.goal) + (l.goal === 1 ? " game played" : " games played")
+          : number(l.goal) +
+            "h " +
+            (l.kind === "monthly" ? "this month" : "in total");
 function BadgeRow({ row: r, month }) {
   const Icon = icons[r.kind],
     first = r.levels.findIndex((l) => l.at === null);

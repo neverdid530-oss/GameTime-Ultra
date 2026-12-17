@@ -1,4 +1,5 @@
-import {Studio} from "./Studio"; import {About} from "./Ultimate.jsx";
+import { Studio } from "./Studio";
+import { About } from "./Ultimate.jsx";
 import { hidden, coverWidth } from "./display";
 import { Art } from "./library";
 import { resizePhoto } from "./pages";
@@ -29,14 +30,22 @@ export function enrich(g) {
   };
 }
 export function Counter({ games, overlay = false, showControls }) {
-  const [[name, n, warning, live,session=0,total=0], set] = useState(["", 0]),
+  const [[name, n, warning, live, session = 0, total = 0], set] = useState([
+      "",
+      0,
+    ]),
     [pair, preset] = useState(localStorage.pair || "ctrl"),
     [pin, select] = useState(""),
     [visible, show] = useState(false),
     [error, fail] = useState("");
-  const [automatic,auto]=useState(localStorage.autoHud==="true")
- useEffect(()=>{if(!overlay)invoke("hud",{action:automatic?"auto":"manual"}).catch(e=>fail(String(e)))},[automatic])
- const update = (delta = 0, pin = null) =>
+  const [automatic, auto] = useState(localStorage.autoHud === "true");
+  useEffect(() => {
+    if (!overlay)
+      invoke("hud", { action: automatic ? "auto" : "manual" }).catch((e) =>
+        fail(String(e)),
+      );
+  }, [automatic]);
+  const update = (delta = 0, pin = null) =>
     invoke("counter", { delta, pin })
       .then(set)
       .catch((e) => fail(String(e)));
@@ -73,12 +82,15 @@ export function Counter({ games, overlay = false, showControls }) {
       update(0, "");
     }
   }, [games, pin, overlay]);
- const studio=<Studio {...{overlay,hud,games,name,n,session,total}}/>
- if(overlay)return studio
+  const studio = (
+    <Studio {...{ overlay, hud, games, name, n, session, total }} />
+  );
+  if (overlay) return studio;
   if (!showControls) return null;
   return (
     <div className="flow">
-      {studio}<div className="panel">
+      {studio}
+      <div className="panel">
         <h2>Death counter</h2>
         <p>
           Auto selects a single running game. Pick a title to pin the counter
@@ -121,9 +133,7 @@ export function Counter({ games, overlay = false, showControls }) {
       </div>
       <div className="panel">
         <h2>Global hotkeys</h2>
-        <p>
-          Use the selected modifiers with F9 to add a death or F10 to undo one.
-        </p>
+        <p>Choose a preset or record two shortcuts with Ctrl or Alt.</p>
         <select
           title="Global hotkeys · F9 adds, F10 subtracts"
           value={pair}
@@ -131,12 +141,60 @@ export function Counter({ games, overlay = false, showControls }) {
         >
           <option value="ctrl">Ctrl + Shift + F9 / F10</option>
           <option value="alt">Alt + Shift + F9 / F10</option>
+          {pair.startsWith("custom:") && <option value={pair}>Custom</option>}
           <option value="off">Hotkeys off</option>
         </select>
+        <div className="line wrap">
+          {pair !== "off" &&
+            [0, 1].map((i) => {
+              const keys = pair.startsWith("custom:")
+                ? pair.slice(7).split("|")
+                : ["F9", "F10"].map(
+                    (k) => (pair === "alt" ? "Alt" : "Control") + "+Shift+" + k,
+                  );
+              return (
+                <label key={i}>
+                  {i ? "Undo" : "Add"}{" "}
+                  <input
+                    readOnly
+                    value={keys[i]}
+                    onKeyDown={(e) => {
+                      if (
+                        !(e.ctrlKey || e.altKey) ||
+                        !/^([a-z0-9]|F([1-9]|1[0-2]))$/i.test(e.key)
+                      )
+                        return;
+                      e.preventDefault();
+                      keys[i] = [
+                        e.ctrlKey && "Control",
+                        e.altKey && "Alt",
+                        e.shiftKey && "Shift",
+                        e.key.toUpperCase(),
+                      ]
+                        .filter(Boolean)
+                        .join("+");
+                      if (keys[0] !== keys[1])
+                        preset("custom:" + keys.join("|"));
+                    }}
+                  />
+                </label>
+              );
+            })}
+        </div>
       </div>
       <div className="panel">
         <h2>Always-on-top overlay</h2>
- <label><input type="checkbox" checked={automatic} onChange={e=>{localStorage.autoHud=String(e.target.checked);auto(e.target.checked)}}/> Follow the active game automatically</label>
+        <label>
+          <input
+            type="checkbox"
+            checked={automatic}
+            onChange={(e) => {
+              localStorage.autoHud = String(e.target.checked);
+              auto(e.target.checked);
+            }}
+          />{" "}
+          Follow the active game automatically
+        </label>
         <p>
           Drag the translucent counter to position it. Use windowed or
           borderless mode for the best visibility.
@@ -154,12 +212,11 @@ export function Counter({ games, overlay = false, showControls }) {
   );
 }
 export function Details({ game, close, controls }) {
-  const [tab,choose]=useState(game.app?"Artwork":"General"),[info,setInfo]=useState(game.info),
+  const [tab, choose] = useState(game.app ? "Artwork" : "General"),
+    [info, setInfo] = useState(game.info),
     [goal, hours] = useState(game.goal || ""),
     [done, finish] = useState(!!game.done),
     [cover, pick] = useState(game.cover || ""),
-    [result, set] = useState([]),
-    [busy, wait] = useState(false),
     [msg, notify] = useState("");
   return (
     <aside>
@@ -174,7 +231,8 @@ export function Details({ game, close, controls }) {
                 ...JSON.parse(
                   localStorage.getItem("game:" + game.title) || "{}",
                 ),
-                info,goal: Number(goal),
+                info,
+                goal: Number(goal),
                 cover,
                 done,
                 shelf: done
@@ -190,38 +248,100 @@ export function Details({ game, close, controls }) {
           }
         }}
       >
-<div className="cinema"><Art game={{...game,cover}}/><article><small>✦ GAME DETAILS</small><h1>{game.title}</h1><button type="button" onClick={close}>Close</button></article></div>
- <div className="line wrap">{(game.app?["Artwork","Files"]:["General","How long to beat","Screenshots","Files","Counters","Artwork"]).map(k=><button key={k} type="button" aria-pressed={tab===k} onClick={()=>choose(k)}>{k}</button>)}</div>
- <About {...{game,controls,credentials:controls.credentials,info,setInfo,tab}}/>
- {tab==="Artwork"&&<>
-        <div className="line artEdit">
-          <Art game={{ ...game, cover }} />
-          <div>
-            <h3>Cover image</h3>
-            <label className="secondary upload">
-              Choose local image
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                onChange={async (e) => {
-                  const f = e.target.files[0];
-                  if (f)
-                    try {
-                      pick(
-                        await resizePhoto(f, coverWidth(), coverWidth() * 1.5),
-                      );
-                    } catch {
-                      notify("Choose a valid image");
-                    }
-                }}
-              />
-            </label>
-          </div>
+        <div className="cinema">
+          {game.banner ? (
+            <img src={game.banner} alt="" />
+          ) : (
+            <Art game={{ ...game, cover }} />
+          )}
+          <article>
+            <small>✦ GAME DETAILS</small>
+            <h1>{game.title}</h1>
+            <button type="button" onClick={close}>
+              Close
+            </button>
+          </article>
         </div>
-<button type="button" onClick={()=>controls.grid(game)}>Browse SteamGridDB</button>
- {cover&&<button type="button" onClick={()=>pick("")}>Remove cover</button>}</>}
- {tab==="How long to beat"&&goal>0&&!hidden()&&<progress style={{width:'100%'}} value={game.elapsed} max={goal*3600}/>}
- {tab==="How long to beat" && (
+        <div className="line wrap">
+          {(game.app
+            ? ["Artwork", "Files"]
+            : [
+                "General",
+                "How long to beat",
+                "Screenshots",
+                "Files",
+                "Counters",
+                "Artwork",
+              ]
+          ).map((k) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={tab === k}
+              onClick={() => choose(k)}
+            >
+              {k}
+            </button>
+          ))}
+        </div>
+        <About
+          {...{
+            game,
+            controls,
+            credentials: controls.credentials,
+            info,
+            setInfo,
+            tab,
+          }}
+        />
+        {tab === "Artwork" && (
+          <>
+            <div className="line artEdit">
+              <Art game={{ ...game, cover }} />
+              <div>
+                <h3>Cover image</h3>
+                <label className="secondary upload">
+                  Choose local image
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={async (e) => {
+                      const f = e.target.files[0];
+                      if (f)
+                        try {
+                          pick(
+                            await resizePhoto(
+                              f,
+                              coverWidth(),
+                              coverWidth() * 1.5,
+                            ),
+                          );
+                        } catch {
+                          notify("Choose a valid image");
+                        }
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
+            <button type="button" onClick={() => controls.grid(game)}>
+              Browse SteamGridDB
+            </button>
+            {cover && (
+              <button type="button" onClick={() => pick("")}>
+                Remove cover
+              </button>
+            )}
+          </>
+        )}
+        {tab === "How long to beat" && goal > 0 && !hidden() && (
+          <progress
+            style={{ width: "100%" }}
+            value={game.elapsed}
+            max={goal * 3600}
+          />
+        )}
+        {tab === "How long to beat" && (
           <>
             <div className="line">
               <h3>HowLongToBeat</h3>

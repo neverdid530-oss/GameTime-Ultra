@@ -9,7 +9,12 @@ export function SteamGrid({ library, api, setApi, initial, controls }) {
   const [error, fail] = useState("");
   return (
     <div className="gridPage flow">
-{!api&&<button onClick={()=>controls.go("Settings")}>Configure SteamGridDB in Settings</button>}      {target ? (
+      {!api && (
+        <button onClick={() => controls.go("Settings")}>
+          Configure SteamGridDB in Settings
+        </button>
+      )}{" "}
+      {target ? (
         <GridSearch
           key={target.title}
           {...{ target, library, select, api, controls }}
@@ -24,22 +29,36 @@ export function SteamGrid({ library, api, setApi, initial, controls }) {
 }
 
 function GridSearch({ target, library, select, api, controls }) {
-  const [kind,mode]=useState("cover"),[page,next]=useState(0),[term, query] = useState(target.title),
+  const [kind, mode] = useState("cover"),
+    [page, next] = useState(0),
+    [term, query] = useState(target.title),
     [result, display] = useState(null),
     [picked, pick] = useState(""),
     [msg, notify] = useState(""),
     [busy, wait] = useState(false),
     [failed, mark] = useState([]);
-  async function search(e,more=false) {
+  async function search(e, more = false) {
     e.preventDefault();
     if (!term.trim() || !api.trim() || busy) return;
     notify("");
-    if(!more)display(null);
+    if (!more) display(null);
     pick("");
     mark([]);
     wait(true);
     try {
-      const i=more?page+1:0;const [label,urls]=await invoke("artwork",{title:term.trim(),key:api.trim(),page:i,kind}); const merged=[...new Set([...(more?result[1]:[]),...urls])]; if(more&&merged.length===result[1].length)notify("No more images");else {display([label,merged]);next(i)}
+      const i = more ? page + 1 : 0;
+      const [label, urls] = await invoke("artwork", {
+        title: term.trim(),
+        key: api.trim(),
+        page: i,
+        kind,
+      });
+      const merged = [...new Set([...(more ? result[1] : []), ...urls])];
+      if (more && merged.length === result[1].length) notify("No more images");
+      else {
+        display([label, merged]);
+        next(i);
+      }
     } catch (e) {
       notify(String(e));
     } finally {
@@ -80,13 +99,32 @@ function GridSearch({ target, library, select, api, controls }) {
               ))}
             </select>
           </label>
-          <select aria-label="Artwork type" disabled={busy} value={kind} onChange={e=>{mode(e.target.value);display(null);pick("")}}>{["cover","banner","logo","icon"].map(x=><option key={x}>{x}</option>)}</select><form onSubmit={search} className="gridQuery">
+          <select
+            aria-label="Artwork type"
+            disabled={busy}
+            value={kind}
+            onChange={(e) => {
+              mode(e.target.value);
+              display(null);
+              pick("");
+            }}
+          >
+            {["cover", "banner", "logo", "icon"].map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+          <form onSubmit={search} className="gridQuery">
             <label className="field">
               Search SteamGridDB
               <input
                 value={term}
                 placeholder="Game name"
-                disabled={busy} onChange={(e) => {query(e.target.value);display(null);pick("")}}
+                disabled={busy}
+                onChange={(e) => {
+                  query(e.target.value);
+                  display(null);
+                  pick("");
+                }}
               />
             </label>
             <button
@@ -114,7 +152,7 @@ function GridSearch({ target, library, select, api, controls }) {
               Apply {kind}
             </button>
           </div>
-          <div className="coverGrid">
+          <div className="coverGrid" data-kind={kind}>
             {result[1].map((url, i) => (
               <button
                 key={url}
@@ -126,7 +164,8 @@ function GridSearch({ target, library, select, api, controls }) {
                   "Unavailable"
                 ) : (
                   <img
-                    loading="lazy" src={url}
+                    loading="lazy"
+                    src={url}
                     alt={"Cover " + (i + 1)}
                     onError={() => mark((old) => [...old, url])}
                   />
@@ -134,13 +173,16 @@ function GridSearch({ target, library, select, api, controls }) {
                 {picked === url && <Check />}
               </button>
             ))}
-          </div><button disabled={busy} onClick={e=>search(e,true)}>Load more images</button>
+          </div>
+          <button disabled={busy} onClick={(e) => search(e, true)}>
+            Load more images
+          </button>
         </>
       ) : (
         <div className="gridHint">
           <Images size={20} />
           {busy
-            ? "Looking up portrait covers…"
+            ? "Looking up artwork…"
             : "Search by game name, select a poster, then apply it to your library."}
         </div>
       )}
@@ -148,9 +190,19 @@ function GridSearch({ target, library, select, api, controls }) {
   );
 }
 
-export function Keys({api,setApi,credentials,setCredentials}){
- const [error,fail]=useState("")
- return <div className="flow">      <div className="panel keyPanel">
+export function Keys({
+  api,
+  setApi,
+  credentials,
+  setCredentials,
+  settings,
+  change,
+}) {
+  const [error, fail] = useState("");
+  return (
+    <div className="flow">
+      {" "}
+      <div className="panel keyPanel">
         <div className="line">
           <KeyRound size={18} />
           <h2>SteamGridDB API key</h2>
@@ -168,6 +220,16 @@ export function Keys({api,setApi,credentials,setCredentials}){
           Sign in to SteamGridDB and paste your personal key here. GameTime
           keeps it in memory until you exit.
         </p>
+        <label>
+          <input
+            type="checkbox"
+            checked={!!settings.autoArt}
+            onChange={(e) => change("autoArt", e.target.checked)}
+          />{" "}
+          Send running game titles to SteamGridDB to fill missing covers and
+          banners on exact matches
+        </label>
+        <p></p>
         <div className="line">
           <input
             type="password"
@@ -186,4 +248,69 @@ export function Keys({api,setApi,credentials,setCredentials}){
         </div>
         {error && <p role="alert">{error}</p>}
       </div>
-<section className="panel flow"><h2>IGDB metadata</h2><p>Use a Twitch client ID and matching app access token. Credentials stay in memory until exit.</p><div className="line wrap">{["client","token"].map(k=><input key={k} autoComplete="off" type="password" placeholder={k==="client"?"Client ID":"App access token"} value={credentials[k]} onChange={e=>setCredentials({...credentials,[k]:e.target.value})}/>)}</div></section></div>}
+      <section className="panel flow">
+        <h2>IGDB metadata</h2>
+        <p>
+          Use a Twitch client ID and matching app access token. Credentials stay
+          in memory until exit.
+        </p>
+        <div className="line wrap">
+          {["client", "token"].map((k) => (
+            <input
+              key={k}
+              autoComplete="off"
+              type="password"
+              placeholder={k === "client" ? "Client ID" : "App access token"}
+              value={credentials[k]}
+              onChange={(e) =>
+                setCredentials({ ...credentials, [k]: e.target.value })
+              }
+            />
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+// Only send a running title when the user opts in. Never overwrite a manual choice.
+export function useAutoArt(game, api, enabled, refresh, toast) {
+  const title = game?.title;
+  React.useEffect(() => {
+    if (!title || !api.trim() || !enabled) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const key = "game:" + title;
+      try {
+        for (const kind of ["cover", "banner"]) {
+          if (cancelled || JSON.parse(localStorage.getItem(key) || "{}")[kind])
+            continue;
+          const [match, urls] = await invoke("artwork", {
+            title,
+            key: api.trim(),
+            kind,
+            page: 0,
+          });
+          const normalize = (x) =>
+            x.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+          if (cancelled || !urls[0] || normalize(match) !== normalize(title))
+            return;
+          const meta = JSON.parse(localStorage.getItem(key) || "{}");
+          if (!meta[kind]) {
+            localStorage.setItem(
+              key,
+              JSON.stringify({ ...meta, [kind]: urls[0] }),
+            );
+            refresh((n) => n + 1);
+          }
+        }
+      } catch (e) {
+        if (!cancelled) toast(String(e));
+      }
+    }, 1500);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [title, api, enabled]);
+}

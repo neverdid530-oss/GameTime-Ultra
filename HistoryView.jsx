@@ -232,16 +232,18 @@ function Bars({ data, start, end }) {
   );
 }
 
-export function HistoryView({ library, now,initial="" }) {
-  const [title,setTitle]=useState(initial); const [tab, pick] = useState("Insights"),
+export function HistoryView({ library, now, initial = "" }) {
+  const [title, setTitle] = useState(initial);
+  const [tab, pick] = useState("Insights"),
     [range, choose] = useState("All time"),
     [apps, include] = useState(false);
   const today = dayOf(now);
   const [custom, setCustom] = useState([today - 6, today]);
   const [dates, setDates] = useState(false);
   const games = useMemo(
-    () => library.filter((g) => (apps || !g.app)&&(!title||title===g.title)),
-    [library, apps,title],
+    () =>
+      library.filter((g) => (apps || !g.app) && (!title || title === g.title)),
+    [library, apps, title],
   );
   const all = useMemo(
     () => summarize(games, 0, today, now),
@@ -283,13 +285,27 @@ export function HistoryView({ library, now,initial="" }) {
   return (
     <div className="historyView">
       <div className="line hNote wrap">
-        <select aria-label="History title" value={title} onChange={e=>setTitle(e.target.value)}><option value="">All titles</option>{library.filter(g=>apps||!g.app).map(g=><option key={g.title}>{g.title}</option>)}</select>
+        <select
+          aria-label="History title"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        >
+          <option value="">All titles</option>
+          {library
+            .filter((g) => apps || !g.app)
+            .map((g) => (
+              <option key={g.title}>{g.title}</option>
+            ))}
+        </select>
         <div className="spacer" />
         <label className="line">
           <input
             type="checkbox"
             checked={apps}
-            onChange={(e) => {include(e.target.checked);setTitle("")}}
+            onChange={(e) => {
+              include(e.target.checked);
+              setTitle("");
+            }}
           />
           Include apps
         </label>

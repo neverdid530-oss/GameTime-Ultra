@@ -58,7 +58,14 @@ pub fn counter(
 #[tauri::command]
 pub fn keys(app: tauri::AppHandle, pair: String) -> ResultStr<()> {
     let shortcuts = app.global_shortcut();
-    let (a, b) = match pair.as_str() {
+    let (a,b)=match pair.as_str() {
+        custom if custom.starts_with("custom:") => {
+            let (add,undo)=custom[7..].split_once('|').ok_or("Choose two shortcuts")?;
+            if add==undo || [add,undo].iter().any(|key|key.len()>50 || !key.contains('+') || !key.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'+')){
+                return Err("Choose distinct modified shortcuts".into());
+            }
+            (add,undo)
+        }
         "alt" => ("Alt+Shift+F9", "Alt+Shift+F10"),
         "off" => {
             shortcuts.unregister_all().map_err(err)?;

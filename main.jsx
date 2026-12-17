@@ -1,6 +1,6 @@
 import { ProcessTable, ProcessDialog } from "./Processes";
-import { Hero,Wellbeing } from "./Ultimate.jsx";
-import { SteamGrid, Keys } from "./SteamGrid";
+import { Hero, Wellbeing } from "./Ultimate.jsx";
+import { SteamGrid, Keys, useAutoArt } from "./SteamGrid";
 import { ListTree, Images, Radar } from "lucide-react";
 import React, { useEffect, useState, useRef, useMemo } from "react";
 import { createRoot } from "react-dom/client";
@@ -54,7 +54,7 @@ const sections = [
   ["History", History],
   ["Heatmap", CalendarDays],
   ["Wrapped", Sparkles],
-  
+
   ["Insights", ChartNoAxesColumn],
   ["Achievements", Trophy],
   ["Launcher accounts", Users],
@@ -91,7 +91,9 @@ function App() {
       ...defaults,
       ...JSON.parse(localStorage.preferences || "{}"),
     })),
-    [page, navigate] = useState(settings.home==="Spending"?"Overview":settings.home),
+    [page, navigate] = useState(
+      settings.home === "Spending" ? "Overview" : settings.home,
+    ),
     [items, update] = useState([]),
     [suggestions, setSuggestions] = useState(0),
     [popup, modal] = useState(null),
@@ -101,7 +103,9 @@ function App() {
     [scan, status] = useState("Connecting"),
     [notice, alert] = useState(""),
     [launching, busy] = useState({}),
-    [historyTitle,setHistory]=useState(""),[credentials,setCredentials]=useState({client:"",token:""}),[api, setApi] = useState("");
+    [historyTitle, setHistory] = useState(""),
+    [credentials, setCredentials] = useState({ client: "", token: "" }),
+    [api, setApi] = useState("");
   const { midnight, defaultAccent, accentKey, wallpaperKey } = themePalette(
     settings.theme,
   );
@@ -124,7 +128,8 @@ function App() {
     active = useRef(null);
   active.current = { popup, page };
   const change = (k, v) => {
-    const next = { ...settings, [k]: v };
+    const next =
+      typeof k === "object" ? { ...settings, ...k } : { ...settings, [k]: v };
     try {
       localStorage.preferences = JSON.stringify(next);
     } catch {
@@ -152,7 +157,8 @@ function App() {
       toast(e);
     }
   }
-  function go(to) {setHistory("");
+  function go(to) {
+    setHistory("");
     alert("");
     navigate(to);
     modal(null);
@@ -196,7 +202,6 @@ function App() {
       document.removeEventListener("visibilitychange", reloadVisible);
       clearInterval(drops);
       document.removeEventListener("keydown", key);
-
     };
   }, [settings.eco, items.some((g) => g.live), page === "Now Playing"]);
   useEffect(() => {
@@ -270,7 +275,13 @@ function App() {
       toast(e);
     }
   }
-  const controls = {go,credentials,history(title){go("History");setHistory(title)},
+  const controls = {
+    go,
+    credentials,
+    history(title) {
+      go("History");
+      setHistory(title);
+    },
     midnight,
     save,
     modal,
@@ -301,6 +312,7 @@ function App() {
   const isApp = page === "Apps",
     analytics = ["Insights", "Overview"].includes(page);
   const activeGame = runningGame(games);
+  useAutoArt(activeGame, api, settings.autoArt, bump, toast);
   const tone = useCoverTone(activeGame, settings.dynamic);
   const accent =
     settings.dynamic && activeGame
@@ -319,13 +331,22 @@ function App() {
   );
   return (
     <main
-      data-neko={settings.theme} data-theme={settings.theme==="Neko Cloud"?"Light":settings.theme==="Neko Midnight"?"Midnight Kawaii":settings.theme}
+      data-neko={settings.theme}
+      data-theme={
+        settings.theme === "Neko Cloud"
+          ? "Light"
+          : settings.theme === "Neko Midnight"
+            ? "Midnight Kawaii"
+            : settings.theme
+      }
       data-type={settings.font !== "Theme default"}
       data-motion={settings.motion && !(settings.eco && activeGame)}
       data-glass={settings.glass !== 95}
       data-large={settings.text >= 135}
       data-photo={!!background}
       style={{
+        "--curve": (settings.curve ?? 16) + "px",
+        "--blur": (settings.blur ?? 0) + "px",
         "--customFont": settings.font,
         "--glass": settings.glass + "%",
         "--text": settings.text / 100,
@@ -433,10 +454,21 @@ function App() {
               <button onClick={toggle}>Resume</button>
             </div>
           )}
-          {page==="Games"&&<Hero games={games} controls={controls}/>}
- {page==="Overview"&&<Wellbeing games={visible} now={to}/>}
- {page==="Settings"&&<Keys {...{api,setApi,credentials,setCredentials}}/>}
- {(page === "Games" || isApp) && (
+          {page === "Games" && <Hero games={games} controls={controls} />}
+          {page === "Overview" && <Wellbeing games={visible} now={to} />}
+          {page === "Settings" && (
+            <Keys
+              {...{
+                api,
+                setApi,
+                credentials,
+                setCredentials,
+                settings,
+                change,
+              }}
+            />
+          )}
+          {(page === "Games" || isApp) && (
             <Library
               key={page + rev}
               {...{ controls, settings, change }}
@@ -516,7 +548,9 @@ function App() {
               paused={paused}
             />
           )}
-          {page === "History" && <HistoryView initial={historyTitle} library={visible} now={to} />}
+          {page === "History" && (
+            <HistoryView initial={historyTitle} library={visible} now={to} />
+          )}
           {["Insights", "Overview"].includes(page) && (
             <Insights
               {...{ games, from, to, controls, go }}
@@ -541,7 +575,8 @@ function App() {
         <Options game={popup.game} controls={controls} />
       )}
       {popup?.type === "edit" && (
-        <Details controls={controls}
+        <Details
+          controls={controls}
           game={popup.game}
           api={api}
           setApi={setApi}

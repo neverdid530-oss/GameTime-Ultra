@@ -443,13 +443,44 @@ test("backup rollback protects spending if restoring settings fails", () => {
   undo();
   assert.equal(s["purchases.v1"], "[1]");
 });
-import {activity} from './ultimate.js'
-test('overview clips overlap and nested intervals once',()=>{
- assert.equal(activity([{sessions:[[0,12],[20,40]]},{sessions:[[6,18],[9,10]]}],5,30),23)
-})
-test('streak crosses midnight and resets on missing day',()=>{
- const day=n=>+new Date(2026,2,n)/1000
- const {milestones}=achievements([{title:'X',sessions:[[day(1)+9,day(4)],[day(5),day(6)]]}],new Date(2026,2,10))
- assert.equal(milestones.at(-1).value,3)
- assert.equal(milestones.at(-1).levels[0].at,day(3))
-})
+import { activity } from "./ultimate.js";
+test("overview clips overlap and nested intervals once", () => {
+  assert.equal(
+    activity(
+      [
+        {
+          sessions: [
+            [0, 12],
+            [20, 40],
+          ],
+        },
+        {
+          sessions: [
+            [6, 18],
+            [9, 10],
+          ],
+        },
+      ],
+      5,
+      30,
+    ),
+    23,
+  );
+});
+test("streak crosses midnight and resets on missing day", () => {
+  const day = (n) => +new Date(2026, 2, n) / 1000;
+  const { milestones } = achievements(
+    [
+      {
+        title: "X",
+        sessions: [
+          [day(1) + 9, day(4)],
+          [day(5), day(6)],
+        ],
+      },
+    ],
+    new Date(2026, 2, 10),
+  );
+  assert.equal(milestones.at(-1).value, 3);
+  assert.equal(milestones.at(-1).levels[0].at, day(3));
+});

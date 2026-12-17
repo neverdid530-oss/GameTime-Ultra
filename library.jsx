@@ -140,7 +140,10 @@ export function GameCard({ game: g, controls }) {
       >
         <Art game={g} />
         <span className="caption">
-          <strong title={g.title}>{g.title}</strong>
+          <strong title={g.title}>
+            {g.icon && <img width="17" height="17" src={g.icon} alt="" />}{" "}
+            {g.title}
+          </strong>
           <span className="captionStats">
             <Clock3 size={13} />
             {duration(g.time, g)} <i /> {g.count} session
@@ -231,9 +234,9 @@ export function Library({ games, app, controls, settings, change }) {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
-  const [limit,expand]=useState(72)
- useEffect(()=>expand(72),[query,filter,sort])
- const rows = filterLibrary(games, query, filter, sort);
+  const [limit, expand] = useState(72);
+  useEffect(() => expand(72), [query, filter, sort]);
+  const rows = filterLibrary(games, query, filter, sort);
   const filters = [
     ["All", null],
     ["Favorites", controls.midnight ? Heart : Star],
@@ -325,7 +328,7 @@ export function Library({ games, app, controls, settings, change }) {
       </div>
       {rows.length ? (
         <div className={view === "Grid" ? "grid " + size : "list"}>
-          {rows.slice(0,limit).map((g) => (
+          {rows.slice(0, limit).map((g) => (
             <GameCard game={g} controls={controls} key={g.title} />
           ))}
         </div>
@@ -352,9 +355,14 @@ export function Library({ games, app, controls, settings, change }) {
           )}
         </div>
       )}
-      {limit<rows.length&&<button onClick={()=>expand(limit+72)}>Show more · {rows.length-limit} remaining</button>}
+      {limit < rows.length && (
+        <button onClick={() => expand(limit + 72)}>
+          Show more · {rows.length - limit} remaining
+        </button>
+      )}
       <p className="hint">
-        Drop .exe files here to add them. Select a poster for details and artwork.
+        Drop .exe files here to add them. Select a poster for details and
+        artwork.
       </p>
     </>
   );
