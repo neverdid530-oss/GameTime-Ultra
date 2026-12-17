@@ -97,3 +97,56 @@ test("duration formatting", () => {
   assert.equal(duration(90120), "25h 2m");
   assert.equal(duration(25), "25s");
 });
+import { processRows, processTitle, memorySize } from "./process-list.js";
+const tasks = [
+  {
+    exe: "chrome.exe",
+    path: "C:/Browser/chrome.exe",
+    cpu: 2,
+    memory: 400,
+    pids: [11, 41],
+  },
+  { exe: "Player.exe", path: null, cpu: 7, memory: 10, pids: [15] },
+  {
+    exe: "waves.exe",
+    path: "D:/games/waves.exe",
+    cpu: 6,
+    memory: 300,
+    pids: [16],
+  },
+];
+const library = [{ title: "Wuthering Waves", exe: "Waves.EXE", app: false }];
+test("process search covers paths, grouped PIDs and friendly names", () => {
+  for (const text of ["41", "Google", "Browser", "CHROME.EXE"]) {
+    const rows = processRows(tasks, library, text, "All", "memory", true);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].title, "Google Chrome");
+  }
+});
+test("process matches a tracked filename regardless of case", () => {
+  const [row] = processRows(
+    tasks,
+    library,
+    "wuthering",
+    "In library",
+    "cpu",
+    true,
+  );
+  assert.equal(row.match, library[0]);
+  assert.equal(row.title, "Wuthering Waves");
+});
+test("new and protected executables can be sorted by CPU or PID", () => {
+  const fresh = processRows(tasks, library, "", "New", "cpu", true);
+  assert.equal(fresh.length, 2);
+  assert.equal(fresh[0].exe, "Player.exe");
+  assert.equal(fresh[0].path, null);
+  assert.deepEqual(
+    processRows(tasks, library, "", "All", "pid", false).map((p) => p.pids[0]),
+    [11, 15, 16],
+  );
+});
+test("default titles and units", () => {
+  assert.equal(processTitle("cool_game-win64.EXE"), "Cool game win64");
+  assert.equal(memorySize(26214400), "25.0 MB");
+  assert.equal(memorySize(1073741824), "1.00 GB");
+});

@@ -343,7 +343,15 @@ export function Settings({ settings, change, archived, controls }) {
             aria-label="Startup page"
             onChange={(e) => change("home", e.target.value)}
           >
-            {["Overview", "Games", "Apps", "History", "Insights"].map((s) => (
+            {[
+              "Overview",
+              "Games",
+              "Apps",
+              "Processes",
+              "History",
+              "Insights",
+              "SteamGridDB",
+            ].map((s) => (
               <option key={s}>{s}</option>
             ))}
           </select>
@@ -373,7 +381,7 @@ export function Settings({ settings, change, archived, controls }) {
         ))}
       </div>
       <div className="panel">
-        <h2>GameTime Ultra · 1.4.0</h2>
+        <h2>GameTime Ultra · 1.5.0</h2>
         <p>
           Keep one window open or minimized. Running processes are sampled every
           five seconds, including idle time. Pause tracking to stop recording.

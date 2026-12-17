@@ -1,4 +1,4 @@
-# GameTime Ultra • v1.4.0
+# GameTime Ultra • v1.5.0
 
 Windows x64 playtime tracker built with React, Tauri 2, Rust and bundled SQLite.
 
@@ -6,7 +6,15 @@ Windows x64 playtime tracker built with React, Tauri 2, Rust and bundled SQLite.
 
 Extract the entire Windows ZIP into one folder. Keep WebView2Loader.dll beside gametime-ultra.exe. Double-click the EXE. Windows 10/11 x64 and Microsoft Edge WebView2 Runtime required. This build is unsigned. Keep one instance open or minimized while you play. Closing the window stops tracking.
 
-Close older versions before upgrading. Version 1.4 uses the same database and adds a preferences table. No import is required. Back up your existing database before upgrading.
+Close older versions before upgrading. Version 1.5 reuses your existing GameTime database. No import is required. Back up your existing database before upgrading.
+
+## New in v1.5
+
+- Open **Processes** in the sidebar, or choose **Add app** or **Add game**. Start the program first, then select its row. The executable and title are filled in automatically. Confirm App or Game, then save. The next tracking scan starts recording if the program is still running. Saving does not start another copy.
+- Search by name, .exe, process ID or folder. PID, CPU and memory columns are sortable. The picker refreshes every 3.5 seconds while visible. Turn off Auto refresh to freeze the list. Use Refresh for a new sample. CPU is an estimate across logical processors. Memory sums working sets, so shared memory may be counted twice.
+- Instances with the same path share one row and contribute a single tracking session. Hover for all process IDs. Separate installations can have separate rows, but each filename still has one library entry. Link updates that entry. If Windows hides a path, recording by filename is available without direct launching. You can change the binding later via •••. Choose **Browse or enter .exe** to add a program that is not currently running.
+- The process list stays local. GameTime does not send the list to SteamGridDB. Open **SteamGridDB** under Preferences or choose **••• → SteamGridDB covers** on an item. Click **Get API key**, sign in on the external site, and paste your personal key into GameTime. Choose a title, search, select a poster and click **Apply cover**. The key is cleared on exit. You can also clear it manually.
+- Both new pages can be selected as your startup page in Settings.
 
 ## Quick start
 

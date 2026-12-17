@@ -1,6 +1,6 @@
 use super::*;
 use std::path::{Path, PathBuf};
-fn exe_name(value: &str) -> bool {
+pub(crate) fn exe_name(value: &str) -> bool {
     let name = value.trim();
     name.len() > 4
         && name.to_ascii_lowercase().ends_with(".exe")

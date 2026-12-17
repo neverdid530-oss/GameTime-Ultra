@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod features;
 mod library;
+mod processes;
 use rusqlite::OptionalExtension;
 use rusqlite::{params, Connection};
 use std::{
@@ -151,6 +152,21 @@ fn snapshot(t: &Tracker) -> ResultStr<Vec<Game>> {
         })
         .collect()
 }
+#[tauri::command]
+async fn running_processes() -> ResultStr<Vec<processes::Program>> {
+    tauri::async_runtime::spawn_blocking(processes::snapshot)
+        .await
+        .map_err(err)
+}
+
+#[tauri::command]
+fn steamgrid_preferences() -> ResultStr<()> {
+    std::process::Command::new("explorer.exe")
+        .arg("https://www.steamgriddb.com/profile/preferences/api")
+        .spawn()
+        .map_err(err)?;
+    Ok(())
+}
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
@@ -207,7 +223,9 @@ fn main() {
                                         p.name().to_string_lossy().eq_ignore_ascii_case(exe)
                                             && match path {
                                                 Some(full) => p.exe().is_some_and(|f| {
-                                                    f.to_string_lossy().to_lowercase()
+                                                    f.to_string_lossy()
+                                                        .trim_start_matches(r"\\?\")
+                                                        .to_lowercase()
                                                         == full.to_lowercase()
                                                 }),
                                                 None if exe == "Client-Win64-Shipping.exe" => {
@@ -235,6 +253,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             dashboard,
+            running_processes,
+            steamgrid_preferences,
             library::save_program,
             library::browse,
             library::preference,

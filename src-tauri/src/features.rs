@@ -21,7 +21,7 @@ impl Tracker {
         }
         Err("Select a game or run exactly one game".into())
     }
-    fn change(&self, delta: i32) -> ResultStr<()> {
+    pub(crate) fn change(&self, delta: i32) -> ResultStr<()> {
         let title = self.target()?;
         self.db.execute("INSERT INTO deaths VALUES(?1,max(0,?2)) ON CONFLICT(title) DO UPDATE SET n=max(0,n+?2)",params![title,delta.clamp(-1,1)]).map_err(err)?;
         Ok(())

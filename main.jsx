@@ -1,3 +1,6 @@
+import { ProcessTable, ProcessDialog } from "./Processes";
+import { SteamGrid } from "./SteamGrid";
+import { ListTree, Images } from "lucide-react";
 import React, { useEffect, useState, useRef, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -24,9 +27,11 @@ const sections = [
   ["Overview", LayoutDashboard],
   ["Games", Gamepad2],
   ["Apps", Monitor],
+  ["Processes", ListTree],
   ["History", History],
   ["Insights", ChartNoAxesColumn],
   ["Appearance", Palette],
+  ["SteamGridDB", Images],
   ["Overlay", PanelsTopLeft],
   ["Settings", Settings2],
 ];
@@ -46,6 +51,8 @@ function App() {
     [page, navigate] = useState(settings.home),
     [items, update] = useState([]),
     [popup, modal] = useState(null),
+    [artTitle, setArtTitle] = useState(""),
+    [rev, bump] = useState(0),
     [paused, pause] = useState(false),
     [scan, status] = useState("Connecting"),
     [notice, alert] = useState(""),
@@ -86,6 +93,7 @@ function App() {
     }
   }
   function go(to) {
+    alert("");
     navigate(to);
     modal(null);
     document.querySelector(".workspace")?.scrollTo(0, 0);
@@ -118,11 +126,14 @@ function App() {
   }, []);
   async function save(data) {
     await invoke("save_program", data);
+    bump((v) => v + 1);
     await load();
     go(data.appKind ? "Apps" : "Games");
     toast(
       data.replace
-        ? "Executable linked. You can launch it now."
+        ? /[\\/]/.test(data.value)
+          ? "Executable linked. You can launch it now."
+          : "Tracking by executable name."
         : "Added to your library.",
     );
   }
@@ -144,7 +155,7 @@ function App() {
   }
   async function launch(g) {
     if (!g.path) {
-      modal({ type: "add", game: g, app: g.app });
+      modal({ type: "choose", game: g, app: g.app });
       return;
     }
     busy((old) => ({ ...old, [g.title]: true }));
@@ -165,12 +176,26 @@ function App() {
       toast(e);
     }
   }
-  const controls = { modal, pref, launch, launching };
+  const controls = {
+    modal,
+    pref,
+    launch,
+    launching,
+    grid(g) {
+      setArtTitle(g.title);
+      go("SteamGridDB");
+    },
+    artSaved(g) {
+      bump((v) => v + 1);
+      go(g.app ? "Apps" : "Games");
+      toast("Cover saved for " + g.title);
+    },
+  };
   const from = start(settings.range),
     to = Math.floor(Date.now() / 1000);
   const list = useMemo(
     () => stats(items.map(enrich), from, to),
-    [items, from, to, popup],
+    [items, from, to, popup, rev],
   );
   const visible = list.filter((g) => !g.archived),
     games = visible.filter((g) => !g.app),
@@ -212,14 +237,14 @@ function App() {
           <div>
             GameTime
             <small>
-              ULTRA <span>v1.4</span>
+              ULTRA <span>v1.5</span>
             </small>
           </div>
         </div>
         <div className="railNav">
           {sections.map(([name, Icon], i) => (
             <React.Fragment key={name}>
-              {(i === 0 || i === 5) && (
+              {(i === 0 || name === "Appearance") && (
                 <div className="group">{i ? "Preferences" : "Library"}</div>
               )}
               <button
@@ -280,10 +305,32 @@ function App() {
           )}
           {(page === "Games" || isApp) && (
             <Library
-              key={page}
+              key={page + rev}
               {...{ controls, settings, change }}
               games={isApp ? apps : games}
               app={isApp}
+            />
+          )}
+          {page === "Processes" && (
+            <>
+              <p className="processIntro">
+                Choose a running .exe to track as an app or game. Your process
+                list stays on this PC.
+              </p>
+              <ProcessTable
+                library={list}
+                controls={controls}
+                active={!popup}
+              />
+            </>
+          )}
+          {page === "SteamGridDB" && (
+            <SteamGrid
+              library={visible}
+              api={api}
+              setApi={setApi}
+              initial={artTitle}
+              controls={controls}
             />
           )}
           {page === "Appearance" && (
@@ -311,8 +358,16 @@ function App() {
           <Counter games={games} showControls={page === "Overlay"} />
         </div>
       </div>
+      {popup?.type === "choose" && (
+        <ProcessDialog data={popup} library={list} controls={controls} />
+      )}
       {popup?.type === "add" && (
-        <Program data={popup} save={save} close={() => modal(null)} />
+        <Program
+          data={popup}
+          save={save}
+          close={() => modal(null)}
+          back={() => (popup.back ? modal(popup.back) : modal(null))}
+        />
       )}
       {popup?.type === "options" && (
         <Options game={popup.game} controls={controls} />

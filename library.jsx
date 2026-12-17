@@ -18,6 +18,8 @@ import {
   X,
   Link2,
   Image,
+  Images,
+  ArrowLeft,
   Archive,
   ArrowRightLeft,
   Check,
@@ -254,7 +256,7 @@ export function Library({ games, app, controls, settings, change }) {
           )}
           <button
             className="primary"
-            onClick={() => controls.modal({ type: "add", app })}
+            onClick={() => controls.modal({ type: "choose", app })}
           >
             <Plus size={18} />
             Add {app ? "app" : "game"}
@@ -355,11 +357,15 @@ export function Options({ game: g, controls }) {
           </button>
         </div>
         <p className="filePath">{g.path || g.exe}</p>
+        <button onClick={() => controls.grid(g)}>
+          <Images />
+          SteamGridDB covers
+        </button>
         <button onClick={() => modal({ type: "edit", game: g })}>
           <Image />
           Artwork {g.app ? "" : "& completion"}
         </button>
-        <button onClick={() => modal({ type: "add", game: g, app: g.app })}>
+        <button onClick={() => modal({ type: "choose", game: g, app: g.app })}>
           <Link2 />
           {g.path ? "Change executable" : "Link executable"}
         </button>
@@ -378,9 +384,10 @@ export function Options({ game: g, controls }) {
     </aside>
   );
 }
-export function Program({ data, save, close }) {
-  const { game, app, drop } = data;
-  const [title, setTitle] = useState(game?.title || ""),
+export function Program({ data, save, close, back }) {
+  const { game, drop, source } = data;
+  const [app, setApp] = useState(data.app);
+  const [title, setTitle] = useState(game?.title || source?.title || ""),
     [value, setValue] = useState(drop || game?.path || ""),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
@@ -418,18 +425,57 @@ export function Program({ data, save, close }) {
         }}
       >
         <div className="line">
+          {(data.back || source) && (
+            <button type="button" aria-label="Back" onClick={back}>
+              <ArrowLeft />
+            </button>
+          )}
           <h2>{game ? "Link executable" : "Add " + (app ? "app" : "game")}</h2>
           <div className="spacer" />
           <button type="button" onClick={close} aria-label="Close">
             <X />
           </button>
         </div>
+        {source && (
+          <div className="line procChosen">
+            <Activity />
+            <div className="name">
+              <strong>{source.exe}</strong>
+              <small>PID {source.pids.join(", ")}</small>
+            </div>
+          </div>
+        )}
+        {!game && (
+          <div className="line categoryPick">
+            <span>Track as</span>
+            <button
+              type="button"
+              aria-pressed={app}
+              onClick={() => setApp(true)}
+            >
+              <Monitor />
+              App
+            </button>
+            <button
+              type="button"
+              aria-pressed={!app}
+              onClick={() => setApp(false)}
+            >
+              <Gamepad2 />
+              Game
+            </button>
+          </div>
+        )}
         <p>
           {game
             ? "Choose a trusted .exe for " +
               game.title +
               ". This will keep your history."
-            : "Use the program itself for tracking, rather than a launcher."}
+            : source
+              ? source.path
+                ? "The executable was filled in from the running process."
+                : "Windows did not provide a local path. GameTime will track this filename."
+              : "Choose the program you want timed, including its .exe extension."}
         </p>
         <label className="field">
           Title
@@ -451,13 +497,16 @@ export function Program({ data, save, close }) {
             onChange={(e) => setValue(e.target.value)}
           />
         </label>
-        <button type="button" className="secondary" onClick={browse}>
-          <FolderOpen size={17} />
-          Browse for .exe
-        </button>
+        {!source && (
+          <button type="button" className="secondary" onClick={browse}>
+            <FolderOpen size={17} />
+            Browse for .exe
+          </button>
+        )}
         <p>
-          Filenames enable tracking only. Choose a full path for the{" "}
-          {app ? "Open" : "Play"} button. Saving will not launch anything.
+          {source
+            ? "Saving starts tracking on the next scan. Nothing will launch."
+            : "A full path also enables launching. A filename alone enables tracking."}
         </p>
         {error && <p role="alert">{error}</p>}
         <button className="primary" disabled={busy}>
