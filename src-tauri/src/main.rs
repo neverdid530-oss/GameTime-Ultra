@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod features;
+mod library;
+use rusqlite::OptionalExtension;
 use rusqlite::{params, Connection};
 use std::{
     collections::{HashMap, HashSet},
@@ -16,6 +18,9 @@ fn err(e: impl std::fmt::Display) -> String {
 struct Tracker {
     db: Connection,
     live: HashMap<String, i64>,
+    pending: std::collections::VecDeque<String>,
+    paused: bool,
+    detected: HashSet<String>,
     pin: Option<String>,
     warning: String,
     last: i64,
@@ -25,6 +30,11 @@ struct Tracker {
 struct Game {
     title: String,
     exe: String,
+    path: Option<String>,
+    favorite: bool,
+    app: bool,
+    archived: bool,
+    deaths: i64,
     live: bool,
     sessions: Vec<(i64, i64)>,
 }
@@ -32,6 +42,7 @@ impl Tracker {
     fn new(db: Connection) -> ResultStr<Self> {
         db.execute_batch("PRAGMA foreign_keys=ON;
  CREATE TABLE IF NOT EXISTS games(title TEXT PRIMARY KEY,exe TEXT UNIQUE COLLATE NOCASE,path TEXT);
+ CREATE TABLE IF NOT EXISTS preferences(title TEXT PRIMARY KEY REFERENCES games(title), favorite INTEGER DEFAULT 0, archived INTEGER DEFAULT 0, app INTEGER DEFAULT 0);
  CREATE TABLE IF NOT EXISTS deaths(title TEXT PRIMARY KEY REFERENCES games(title),n INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS sessions(id INTEGER PRIMARY KEY,title TEXT REFERENCES games(title),start INTEGER,stop INTEGER);
  CREATE INDEX IF NOT EXISTS game_time ON sessions(title,start);
@@ -45,23 +56,33 @@ impl Tracker {
         Ok(Self {
             db,
             live: HashMap::new(),
+            pending: Default::default(),
+            paused: false,
+            detected: HashSet::new(),
             pin: None,
             warning: String::new(),
             last: 0,
             error: None,
         })
     }
-    fn rules(&self) -> ResultStr<Vec<(String, String, Option<String>)>> {
+    fn rules(&self, include_archived: bool) -> ResultStr<Vec<(String, String, Option<String>)>> {
         let mut q = self
             .db
-            .prepare("SELECT title,exe,path FROM games ORDER BY title")
+            .prepare("SELECT title,exe,path FROM games WHERE ? OR title NOT IN (SELECT title FROM preferences WHERE archived=1) ORDER BY title")
             .map_err(err)?;
         let rows = q
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .query_map([include_archived], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })
             .map_err(err)?;
         rows.collect::<Result<_, _>>().map_err(err)
     }
     fn tick(&mut self, now: i64, running: HashSet<String>) -> ResultStr<()> {
+        self.detected = running.clone();
+        if self.paused {
+            self.live.clear();
+            return Ok(());
+        }
         let tx = self.db.transaction().map_err(err)?;
         let mut next = HashMap::new();
         let continuous = now >= self.last && now - self.last <= 15;
@@ -89,6 +110,9 @@ impl Tracker {
 #[tauri::command]
 fn dashboard(state: State<Mutex<Tracker>>) -> ResultStr<Vec<Game>> {
     let t = state.lock().map_err(err)?;
+    snapshot(&t)
+}
+fn snapshot(t: &Tracker) -> ResultStr<Vec<Game>> {
     if let Some(e) = &t.error {
         return Err(e.clone());
     }
@@ -96,16 +120,30 @@ fn dashboard(state: State<Mutex<Tracker>>) -> ResultStr<Vec<Game>> {
         .db
         .prepare("SELECT start,stop FROM sessions WHERE title=? AND stop>start ORDER BY start DESC")
         .map_err(err)?;
-    t.rules()?
+    t.rules(true)?
         .into_iter()
-        .map(|(title, exe, _)| {
+        .map(|(title, exe, path)| {
             let sessions = q
                 .query_map([&title], |r| Ok((r.get(0)?, r.get(1)?)))
                 .map_err(err)?
                 .collect::<Result<_, _>>()
                 .map_err(err)?;
+            let (favorite, archived, app, deaths) =
+                t.db.query_row(
+                    "SELECT coalesce(favorite,0),coalesce(archived,0),coalesce(app,0),coalesce(n,0)
+ FROM games LEFT JOIN preferences USING(title) LEFT JOIN deaths USING(title)
+ WHERE games.title=?",
+                    [&title],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                )
+                .map_err(err)?;
             Ok(Game {
-                live: t.live.contains_key(&title),
+                path,
+                favorite,
+                archived,
+                app,
+                deaths,
+                live: t.detected.contains(&title),
                 title,
                 exe,
                 sessions,
@@ -113,32 +151,22 @@ fn dashboard(state: State<Mutex<Tracker>>) -> ResultStr<Vec<Game>> {
         })
         .collect()
 }
-#[tauri::command]
-async fn add_game(title: String, state: State<'_, Mutex<Tracker>>) -> ResultStr<()> {
-    let title = title.trim();
-    if title.is_empty() {
-        return Err("Enter a game name".into());
-    }
-    let Some(file) = rfd::AsyncFileDialog::new()
-        .add_filter("Windows game", &["exe"])
-        .pick_file()
-        .await
-    else {
-        return Ok(());
-    };
-    let exe = file.file_name();
-    if !exe.to_lowercase().ends_with(".exe") {
-        return Err("Choose an .exe file".into());
-    }
-    let path = file.path().to_string_lossy().to_lowercase();
-    let t = state.lock().map_err(err)?;
-    t.db.execute("INSERT INTO games VALUES(?,?,?) ON CONFLICT(title) DO UPDATE SET exe=excluded.exe,path=excluded.path",params![title,exe,path]).map_err(|e|if e.to_string().contains("UNIQUE"){"Executable name already tracked. Use its existing game title.".into()}else{err(e)})?;
-    Ok(())
-}
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .on_window_event(|window, event| {
+            if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+                if window.label() == "main" {
+                    let state = window.state::<Mutex<Tracker>>();
+                    if let Ok(mut t) = state.lock() {
+                        for p in paths.iter().take(32) {
+                            if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe")) {
+                                t.pending.push_back(p.to_string_lossy().into_owned())
+                            }
+                        }
+                    };
+                }
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" {
                     window.app_handle().exit(0)
@@ -171,7 +199,7 @@ fn main() {
                     {
                         let state = handle.state::<Mutex<Tracker>>();
                         let mut t = state.lock().unwrap();
-                        let result = t.rules().and_then(|rules| {
+                        let result = t.rules(false).and_then(|rules| {
                             let running = rules
                                 .into_iter()
                                 .filter(|(_, exe, path)| {
@@ -179,7 +207,8 @@ fn main() {
                                         p.name().to_string_lossy().eq_ignore_ascii_case(exe)
                                             && match path {
                                                 Some(full) => p.exe().is_some_and(|f| {
-                                                    f.to_string_lossy().to_lowercase() == *full
+                                                    f.to_string_lossy().to_lowercase()
+                                                        == full.to_lowercase()
                                                 }),
                                                 None if exe == "Client-Win64-Shipping.exe" => {
                                                     p.exe().is_some_and(|f| {
@@ -206,7 +235,12 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             dashboard,
-            add_game,
+            library::save_program,
+            library::browse,
+            library::preference,
+            library::take_drop,
+            library::pause_tracking,
+            library::launch,
             features::keys,
             features::counter,
             features::hud,
@@ -243,9 +277,9 @@ fn session_boundaries() {
 fn counter_is_per_game_and_never_negative() {
     let mut t = Tracker::new(Connection::open_in_memory().unwrap()).unwrap();
     assert!(t.change(1).is_err());
-    t.live.insert("Elden Ring".into(), 1);
+    t.detected.insert("Elden Ring".into());
     t.change(1).unwrap();
-    t.live.insert("Cyberpunk 2077".into(), 2);
+    t.detected.insert("Cyberpunk 2077".into());
     assert!(t.change(1).is_err());
     t.pin = Some("Cyberpunk 2077".into());
     t.change(1).unwrap();
@@ -259,5 +293,76 @@ fn counter_is_per_game_and_never_negative() {
                 .unwrap(),
             expected
         );
+    }
+}
+#[test]
+fn pause_splits_sessions_and_archive_excludes_rules() {
+    let mut t = Tracker::new(Connection::open_in_memory().unwrap()).unwrap();
+    let running = HashSet::from(["Elden Ring".to_string()]);
+    for n in [100, 105, 110, 115, 120, 125] {
+        t.paused = n == 110 || n == 115;
+        t.tick(n, running.clone()).unwrap();
+        assert_eq!(t.detected, running)
+    }
+    assert_eq!(
+        t.db.query_row("SELECT sum(stop-start) FROM sessions", [], |r| r
+            .get::<_, i32>(0))
+            .unwrap(),
+        10
+    );
+    t.db.execute(
+        "INSERT INTO preferences(title,archived) VALUES('Elden Ring',1)",
+        [],
+    )
+    .unwrap();
+    assert_eq!(t.rules(false).unwrap().len(), 5);
+    assert_eq!(t.rules(true).unwrap().len(), 6);
+}
+
+#[test]
+fn apps_do_not_take_over_the_game_counter() {
+    let mut t = Tracker::new(Connection::open_in_memory().unwrap()).unwrap();
+    t.db.execute("INSERT INTO games VALUES('Music','Music.exe',NULL)", [])
+        .unwrap();
+    t.db.execute("INSERT INTO preferences(title,app) VALUES('Music',1)", [])
+        .unwrap();
+    t.detected.insert("Music".into());
+    assert!(t.change(1).is_err());
+    t.detected.insert("Elden Ring".into());
+    t.change(1).unwrap();
+    let games = snapshot(&t).unwrap();
+    assert!(games.iter().find(|g| g.title == "Music").unwrap().app);
+    assert_eq!(
+        games
+            .iter()
+            .find(|g| g.title == "Elden Ring")
+            .unwrap()
+            .deaths,
+        1
+    );
+}
+#[test]
+fn upgrade_and_restore_preserve_existing_history() {
+    let db = Connection::open_in_memory().unwrap();
+    db.execute_batch("CREATE TABLE games(title TEXT PRIMARY KEY,exe TEXT UNIQUE COLLATE NOCASE,path TEXT);
+ CREATE TABLE sessions(id INTEGER PRIMARY KEY,title TEXT REFERENCES games(title),start INTEGER,stop INTEGER);
+ INSERT INTO games VALUES('Custom','demo.exe','C:/demo.exe');
+ INSERT INTO sessions VALUES(5,'Custom',20,120);").unwrap();
+    let mut t = Tracker::new(db).unwrap();
+    for archived in [true, false] {
+        t.db.execute("INSERT INTO preferences(title,archived,favorite) VALUES('Custom',?,1) ON CONFLICT(title) DO UPDATE SET archived=excluded.archived",[archived]).unwrap();
+        t = Tracker::new(t.db).unwrap();
+        assert_eq!(
+            t.rules(false).unwrap().iter().any(|v| v.0 == "Custom"),
+            !archived
+        );
+        let game = snapshot(&t)
+            .unwrap()
+            .into_iter()
+            .find(|g| g.title == "Custom")
+            .unwrap();
+        assert!(game.favorite);
+        assert_eq!(game.sessions, vec![(20, 120)]);
+        assert_eq!(game.archived, archived);
     }
 }

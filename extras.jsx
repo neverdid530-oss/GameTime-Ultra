@@ -1,3 +1,5 @@
+import { Art } from "./library";
+import { resizePhoto } from "./pages";
 import React, { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -7,7 +9,6 @@ import {
   Plus,
   PanelsTopLeft,
   Dices,
-  Palette,
   ExternalLink,
 } from "lucide-react";
 import { recommend } from "./stats";
@@ -25,7 +26,7 @@ export function enrich(g) {
     elapsed: g.sessions.reduce((s, [a, b]) => s + b - a, 0),
   };
 }
-export function Counter({ games, overlay = false }) {
+export function Counter({ games, overlay = false, showControls }) {
   const [[name, n, warning, live], set] = useState(["", 0]),
     [pair, preset] = useState(localStorage.pair || "ctrl"),
     [pin, select] = useState(""),
@@ -61,6 +62,12 @@ export function Counter({ games, overlay = false }) {
       window.removeEventListener("storage", sync);
     };
   }, []);
+  useEffect(() => {
+    if (!overlay && pin && !games.some((g) => g.title === pin)) {
+      select("");
+      update(0, "");
+    }
+  }, [games, pin, overlay]);
   if (overlay)
     return (
       <div
@@ -88,42 +95,55 @@ export function Counter({ games, overlay = false }) {
         </button>
       </div>
     );
+  if (!showControls) return null;
   return (
-    <>
-      <div className="counter line">
-        <Skull size={20} />
-        <strong>Deaths</strong>
-        <select
-          title="Counter target"
-          value={pin}
-          onChange={(e) => {
-            select(e.target.value);
-            update(0, e.target.value);
-          }}
-        >
-          <option value="">
-            Auto · {pin ? "running game" : name || "waiting"}
-          </option>
-          {games.map((g) => (
-            <option key={g.title}>{g.title}</option>
-          ))}
-        </select>
-        <button
-          disabled={!name}
-          aria-label="Undo death"
-          onClick={() => update(-1)}
-        >
-          <Minus size={16} />
-        </button>
-        <strong>{n}</strong>
-        <button
-          disabled={!name}
-          aria-label="Add death"
-          onClick={() => update(1)}
-        >
-          <Plus size={16} />
-        </button>
-        <div className="spacer" />
+    <div className="flow">
+      <div className="panel">
+        <h2>Death counter</h2>
+        <p>
+          Auto selects a single running game. Pick a title to pin the counter
+          for this session.
+        </p>
+        <div className="counter line">
+          <Skull size={20} />
+          <strong>Deaths</strong>
+          <select
+            title="Counter target"
+            value={pin}
+            onChange={(e) => {
+              select(e.target.value);
+              update(0, e.target.value);
+            }}
+          >
+            <option value="">
+              Auto · {pin ? "running game" : name || "waiting"}
+            </option>
+            {games.map((g) => (
+              <option key={g.title}>{g.title}</option>
+            ))}
+          </select>
+          <button
+            disabled={!name}
+            aria-label="Undo death"
+            onClick={() => update(-1)}
+          >
+            <Minus size={16} />
+          </button>
+          <strong>{n}</strong>
+          <button
+            disabled={!name}
+            aria-label="Add death"
+            onClick={() => update(1)}
+          >
+            <Plus size={16} />
+          </button>
+        </div>
+      </div>
+      <div className="panel">
+        <h2>Global hotkeys</h2>
+        <p>
+          Use the selected modifiers with F9 to add a death or F10 to undo one.
+        </p>
         <select
           title="Global hotkeys · F9 adds, F10 subtracts"
           value={pair}
@@ -133,13 +153,23 @@ export function Counter({ games, overlay = false }) {
           <option value="alt">Alt + Shift + F9 / F10</option>
           <option value="off">Hotkeys off</option>
         </select>
-        <button onClick={() => hud(visible ? "hide" : "show")}>
+      </div>
+      <div className="panel">
+        <h2>Always-on-top overlay</h2>
+        <p>
+          Drag the translucent counter to position it. Use windowed or
+          borderless mode for the best visibility.
+        </p>
+        <button
+          className="primary"
+          onClick={() => hud(visible ? "hide" : "show")}
+        >
           <PanelsTopLeft size={17} />
           {visible ? "Hide" : "Show"} overlay
         </button>
       </div>
       {(error || warning) && <p role="alert">{error || warning}</p>}
-    </>
+    </div>
   );
 }
 export function Details({ game, close, api, setApi }) {
@@ -185,43 +215,70 @@ export function Details({ game, close, api, setApi }) {
             <X />
           </button>
         </div>
-        <div className="line">
-          <h3>HowLongToBeat</h3>
-          <button
-            type="button"
-            onClick={() =>
-              invoke("lookup", { title: game.title }).catch((e) =>
-                notify(String(e)),
-              )
-            }
-          >
-            Look up <ExternalLink size={14} />
-          </button>
+        <div className="line artEdit">
+          <Art game={{ ...game, cover }} />
+          <div>
+            <h3>Cover image</h3>
+            <label className="secondary upload">
+              Choose local image
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={async (e) => {
+                  const f = e.target.files[0];
+                  if (f)
+                    try {
+                      pick(await resizePhoto(f, 420, 630));
+                    } catch {
+                      notify("Choose a valid image");
+                    }
+                }}
+              />
+            </label>
+          </div>
         </div>
-        <div className="line">
-          <input
-            type="number"
-            min="0"
-            max="99999"
-            step="0.1"
-            placeholder="Story hours"
-            value={goal}
-            onChange={(e) => hours(e.target.value)}
-          />{" "}
-          hours{" "}
-          <label>
-            <input
-              type="checkbox"
-              checked={done}
-              onChange={(e) => finish(e.target.checked)}
-            />
-            Finished
-          </label>
-        </div>
-        <p>
-          {(game.elapsed / 3600).toFixed(1)} h logged · Edit the estimate after
-          lookup. This measures time, not story completion.
-        </p>
+        {!game.app && (
+          <>
+            <div className="line">
+              <h3>HowLongToBeat</h3>
+              <button
+                type="button"
+                onClick={() =>
+                  invoke("lookup", { title: game.title }).catch((e) =>
+                    notify(String(e)),
+                  )
+                }
+              >
+                Look up <ExternalLink size={14} />
+              </button>
+            </div>
+            <div className="line">
+              <input
+                type="number"
+                min="0"
+                max="99999"
+                step="0.1"
+                placeholder="Story hours"
+                value={goal}
+                onChange={(e) => hours(e.target.value)}
+              />{" "}
+              hours{" "}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={done}
+                  onChange={(e) => finish(e.target.checked)}
+                />
+                Finished
+              </label>
+            </div>
+            <p>
+              {(game.elapsed / 3600).toFixed(1)} h logged · {game.deaths || 0}{" "}
+              deaths · Edit the estimate after lookup. This measures time, not
+              story completion.
+            </p>
+          </>
+        )}
         <h3>SteamGridDB covers</h3>
         <input
           type="password"
@@ -303,7 +360,7 @@ export function Picker({ games, close }) {
         </nav>
         {g ? (
           <div className="suggest">
-            {g.cover && <img src={g.cover} />}
+            <Art game={g} />
             <h2>{g.title}</h2>
             <p>{g.why}</p>
           </div>
@@ -316,73 +373,5 @@ export function Picker({ games, close }) {
         </button>
       </form>
     </aside>
-  );
-}
-export function Appearance({ accent, pick, background, setBg }) {
-  const [open, toggle] = useState(false),
-    [error, fail] = useState("");
-  function save(value) {
-    try {
-      localStorage.background = value;
-      setBg(value);
-      fail("");
-    } catch {
-      fail("Storage full. Try a smaller image.");
-    }
-  }
-  async function file(e) {
-    const f = e.target.files[0];
-    if (!f) return;
-    try {
-      const img = await createImageBitmap(f),
-        scale = Math.min(1, 1920 / img.width, 1080 / img.height),
-        canvas = document.createElement("canvas");
-      canvas.width = img.width * scale;
-      canvas.height = img.height * scale;
-      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-      img.close();
-      save(canvas.toDataURL("image/jpeg", 0.8));
-    } catch {
-      fail("Choose a valid JPG, PNG or WebP.");
-    }
-  }
-  return (
-    <>
-      <button onClick={() => toggle(true)}>
-        <Palette size={18} /> Theme
-      </button>
-      {open && (
-        <aside>
-          <form onSubmit={(e) => e.preventDefault()}>
-            <div className="line">
-              <h2>Appearance</h2>
-              <div className="spacer" />
-              <button onClick={() => toggle(false)}>
-                <X />
-              </button>
-            </div>
-            <h3>Accent · {accent}</h3>
-            <input
-              type="color"
-              value={accent}
-              onChange={(e) => {
-                localStorage.accent = e.target.value;
-                pick(e.target.value);
-              }}
-            />
-            <h3>Background image</h3>
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={file}
-            />
-            {background && (
-              <button onClick={() => save("")}>Clear background</button>
-            )}
-            <p>{error || "Changes save automatically on this device."}</p>
-          </form>
-        </aside>
-      )}
-    </>
   );
 }

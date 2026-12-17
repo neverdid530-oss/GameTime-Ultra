@@ -6,8 +6,18 @@ impl Tracker {
         if let Some(t) = &self.pin {
             return Ok(t.clone());
         }
-        if self.live.len() == 1 {
-            return Ok(self.live.keys().next().unwrap().clone());
+        let mut target = None;
+        for title in &self.detected {
+            let excluded:bool=self.db.query_row("SELECT EXISTS(SELECT 1 FROM preferences WHERE title=? AND (app=1 OR archived=1))",[title],|r|r.get(0)).map_err(err)?;
+            if !excluded {
+                if target.is_some() {
+                    return Err("More than one game is running. Pin a game in Overlay.".into());
+                }
+                target = Some(title.clone());
+            }
+        }
+        if let Some(title) = target {
+            return Ok(title);
         }
         Err("Select a game or run exactly one game".into())
     }
@@ -39,12 +49,8 @@ pub fn counter(
             |r| r.get(0),
         )
         .map_err(err)?;
-    Ok((
-        title,
-        n,
-        t.warning.clone(),
-        t.live.contains_key(&t.target().unwrap_or_default()),
-    ))
+    let live = t.detected.contains(&title);
+    Ok((title, n, t.warning.clone(), live))
 }
 #[tauri::command]
 pub fn keys(app: tauri::AppHandle, pair: String) -> ResultStr<()> {

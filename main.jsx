@@ -1,285 +1,341 @@
-import { Counter, Details, Appearance, Picker, enrich } from "./extras";
-import { getCurrentWindow } from "@tauri-apps/api/window";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef, useMemo } from "react";
 import { createRoot } from "react-dom/client";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import {
-  AudioLines,
-  Plus,
-  Search,
-  Clock3,
   Gamepad2,
-  Layers,
-  FolderOpen,
+  LayoutDashboard,
+  Monitor,
+  History,
+  ChartNoAxesColumn,
+  Palette,
+  PanelsTopLeft,
+  Settings2,
+  Pause,
+  Play,
   X,
-  Activity,
 } from "lucide-react";
+import { Counter, Details, Picker, enrich } from "./extras";
+import { Library, Options, Program } from "./library";
+import { Appearance, Insights, Timeline, Settings } from "./pages";
 import { ranges, start, stats } from "./stats";
 import "./style.css";
-const colors = [
-  "#77efd1",
-  "#af9aff",
-  "#ffb074",
-  "#8acaff",
-  "#ffa2b7",
-  "#eada83",
+const sections = [
+  ["Overview", LayoutDashboard],
+  ["Games", Gamepad2],
+  ["Apps", Monitor],
+  ["History", History],
+  ["Insights", ChartNoAxesColumn],
+  ["Appearance", Palette],
+  ["Overlay", PanelsTopLeft],
+  ["Settings", Settings2],
 ];
-function duration(t) {
-  return t < 60
-    ? t + "s"
-    : t < 3600
-      ? Math.floor(t / 60) + "m " + (t % 60) + "s"
-      : Math.floor(t / 3600) + "h " + Math.floor((t % 3600) / 60) + "m";
-}
+const defaults = {
+  home: "Games",
+  view: "Grid",
+  size: "Standard",
+  sort: "Last played",
+  range: 1,
+  dim: 40,
+};
 function App() {
-  const [details, inspect] = useState(null),
-    [api, setApi] = useState(""),
-    [picker, suggest] = useState(false),
-    [background, setBg] = useState(localStorage.background || "");
-  const [games, setGames] = useState([]),
-    [range, choose] = useState(1),
-    [query, search] = useState(""),
-    [title, edit] = useState(null),
-    [error, fail] = useState(""),
+  const [settings, config] = useState(() => ({
+      ...defaults,
+      ...JSON.parse(localStorage.preferences || "{}"),
+    })),
+    [page, navigate] = useState(settings.home),
+    [items, update] = useState([]),
+    [popup, modal] = useState(null),
+    [paused, pause] = useState(false),
     [scan, status] = useState("Connecting"),
-    [accent, pick] = useState(localStorage.accent || colors[0]);
-  async function load() {
+    [notice, alert] = useState(""),
+    [launching, busy] = useState({}),
+    [api, setApi] = useState(""),
+    [background, setBg] = useState(localStorage.background || ""),
+    [accent, pick] = useState(localStorage.accent || "#ff429e");
+  const timer = useRef(null),
+    seq = useRef(0),
+    pending = useRef(false),
+    active = useRef(null);
+  active.current = { popup, page };
+  const change = (k, v) => {
+    const next = { ...settings, [k]: v };
     try {
-      setGames(await invoke("dashboard"));
-      status("Tracking enabled");
-    } catch (e) {
-      status("Tracking unavailable · " + String(e));
+      localStorage.preferences = JSON.stringify(next);
+    } catch {
+      toast("Storage full. Display settings may reset after restart.");
     }
+    config(next);
+  };
+  const toast = (m) => {
+    clearTimeout(timer.current);
+    alert(String(m));
+    timer.current = setTimeout(() => alert(""), 4500);
+  };
+  async function load() {
+    const id = ++seq.current;
+    try {
+      const data = await invoke("dashboard");
+      if (id === seq.current) {
+        update(data);
+        status("Tracking active");
+      }
+    } catch (e) {
+      status("Tracking unavailable");
+      toast(e);
+    }
+  }
+  function go(to) {
+    navigate(to);
+    modal(null);
+    document.querySelector(".workspace")?.scrollTo(0, 0);
   }
   useEffect(() => {
     load();
-    const id = setInterval(load, 2500);
-    return () => clearInterval(id);
+    const poll = setInterval(load, 2500);
+    const drops = setInterval(async () => {
+      if (active.current.popup || pending.current) return;
+      pending.current = true;
+      try {
+        const drop = await invoke("take_drop");
+        if (drop)
+          modal({ type: "add", app: active.current.page === "Apps", drop });
+      } catch {
+      } finally {
+        pending.current = false;
+      }
+    }, 900);
+    function key(e) {
+      if (e.key === "Escape") modal(null);
+    }
+    document.addEventListener("keydown", key);
+    return () => {
+      clearInterval(poll);
+      clearInterval(drops);
+      document.removeEventListener("keydown", key);
+      clearTimeout(timer.current);
+    };
   }, []);
-  async function add(e) {
-    e.preventDefault();
+  async function save(data) {
+    await invoke("save_program", data);
+    await load();
+    go(data.appKind ? "Apps" : "Games");
+    toast(
+      data.replace
+        ? "Executable linked. You can launch it now."
+        : "Added to your library.",
+    );
+  }
+  async function pref(g, field, value) {
     try {
-      await invoke("add_game", { title });
-      edit(null);
+      await invoke("preference", { title: g.title, field, value });
+      modal(null);
       await load();
+      if (field === "archived")
+        toast(
+          value
+            ? "Archived. Restore in Settings."
+            : "Restored to your library.",
+        );
+      if (field === "app") toast(value ? "Moved to Apps." : "Moved to Games.");
     } catch (e) {
-      fail(String(e));
+      toast(e);
     }
   }
-  const list = stats(games.map(enrich), start(range), Date.now() / 1000);
-  const total = list.reduce((a, b) => a + b.time, 0),
-    count = list.reduce((a, b) => a + b.count, 0);
-  const rows = list.filter((g) =>
-    (g.title + " " + g.exe).toLowerCase().includes(query.toLowerCase()),
-  );
-  function open(t) {
-    fail("");
-    edit(t);
+  async function launch(g) {
+    if (!g.path) {
+      modal({ type: "add", game: g, app: g.app });
+      return;
+    }
+    busy((old) => ({ ...old, [g.title]: true }));
+    try {
+      await invoke("launch", { title: g.title });
+      toast("Starting " + g.title);
+    } catch (e) {
+      toast(e);
+    }
+    setTimeout(() => busy((old) => ({ ...old, [g.title]: false })), 6000);
   }
+  async function toggle() {
+    try {
+      await invoke("pause_tracking", { paused: !paused });
+      pause(!paused);
+      await load();
+    } catch (e) {
+      toast(e);
+    }
+  }
+  const controls = { modal, pref, launch, launching };
+  const from = start(settings.range),
+    to = Math.floor(Date.now() / 1000);
+  const list = useMemo(
+    () => stats(items.map(enrich), from, to),
+    [items, from, to, popup],
+  );
+  const visible = list.filter((g) => !g.archived),
+    games = visible.filter((g) => !g.app),
+    apps = visible.filter((g) => g.app);
+  const isApp = page === "Apps",
+    analytics = ["History", "Insights", "Overview"].includes(page);
+  const channels = accent
+    .slice(1)
+    .match(/../g)
+    .map((x) => parseInt(x, 16) / 255);
+  const light = channels.reduce(
+    (s, c, i) =>
+      s +
+      [0.2126, 0.7152, 0.0722][i] *
+        (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4),
+    0,
+  );
   return (
     <main
       style={{
         "--accent": accent,
-        background: background
-          ? "linear-gradient(#090e19a8,#090e19de), url(" +
-            background +
-            ") center / cover fixed"
-          : undefined,
+        "--ink": light > 0.36 ? "#160f23" : "white",
+        "--bright":
+          light < 0.18
+            ? "color-mix(in srgb, var(--accent), white 47%)"
+            : accent,
+        "--dim": settings.dim / 100,
       }}
     >
-      <header>
-        <AudioLines size={30} />
-        <strong>
-          GameTime <em>Ultra</em>
-        </strong>
-        <small>v1.3</small>
-        <div className="spacer" />
-        <span className="status">{scan}</span>
-        {colors.slice(0, 3).map((c) => (
-          <button
-            className="dot"
-            key={c}
-            aria-label={"Accent " + c}
-            aria-pressed={accent === c}
-            style={{ background: c }}
-            onClick={() => {
-              localStorage.accent = c;
-              pick(c);
-            }}
-          />
-        ))}
-        <Appearance {...{ accent, pick, background, setBg }} />
-      </header>
-      <section>
-        <div className="line">
-          <h1>Playtime</h1>
-          <div className="spacer" />
-          <button className="choice" onClick={() => suggest(true)}>
-            What to play
-          </button>
-          <button className="primary" onClick={() => open("")}>
-            <Plus size={18} /> Add game
-          </button>
-        </div>
-        <nav>
-          {ranges.map((r, i) => (
-            <button
-              key={r}
-              aria-pressed={i === range}
-              onClick={() => choose(i)}
-            >
-              {r}
-            </button>
-          ))}
-        </nav>
-        <article>
-          {[
-            [Clock3, "Total playtime", duration(total)],
-            [Gamepad2, "Games played", list.filter((g) => g.time > 0).length],
-            [Layers, "Sessions", count],
-          ].map(([Icon, label, value]) => (
-            <div key={label}>
-              <span>
-                <Icon size={17} />
-                {label}
-              </span>
-              <b>{value}</b>
-            </div>
-          ))}
-        </article>
-        <Counter games={games} />
-        <div className="line">
-          <h2>Game library</h2>
-          <small>{games.length}</small>
-          <div className="spacer" />
-          <label>
-            <Search size={16} />
-            <input
-              type="search"
-              placeholder="Search games"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-            />
-          </label>
-        </div>
-        <div className="table">
-          <div className="row head">
-            <span>Game</span>
-            <span>HLTB · all time</span>
-            <span>Sessions</span>
-            <span>Playtime</span>
-            <span />
+      <div
+        className="wall"
+        style={background ? { backgroundImage: "url(" + background + ")" } : {}}
+      />
+      <div className="rail">
+        <div className="brand">
+          <div className="brandIcon">
+            <Gamepad2 size={26} strokeWidth={2.2} />
           </div>
-          {rows.map((g) => {
-            const color =
-              colors[games.findIndex((x) => x.title === g.title) % 6];
-            return (
-              <div className="row" key={g.title}>
-                <button
-                  className="line game"
-                  title="Artwork and story estimate"
-                  onClick={() => inspect(g)}
-                >
-                  {g.cover ? (
-                    <img src={g.cover} alt="" />
-                  ) : (
-                    <i style={{ color }}>
-                      {g.title
-                        .split(/\s+/)
-                        .map((w) => w[0])
-                        .join("")
-                        .slice(0, 2)
-                        .toUpperCase()}
-                    </i>
-                  )}
-                  <div className="name">
-                    <strong>{g.title}</strong>
-                    <sub>{g.exe}</sub>
-                  </div>
-                  {g.live && (
-                    <em title="Running">
-                      <Activity size={18} />
-                    </em>
-                  )}
-                </button>
-                <button className="progress" onClick={() => inspect(g)}>
-                  <span>
-                    {g.done
-                      ? "Finished"
-                      : g.goal
-                        ? (g.elapsed / 3600).toFixed(1) + " / " + g.goal + " h"
-                        : "+ Set hours"}
-                  </span>
-                  <div className="bar">
-                    <div
-                      style={{
-                        background: color,
-                        width:
-                          (g.done
-                            ? 100
-                            : g.goal
-                              ? Math.min(100, g.elapsed / 36 / g.goal)
-                              : 0) + "%",
-                      }}
-                    />
-                  </div>
-                </button>
-                <span>{g.count}</span>
-                <strong>{duration(g.time)}</strong>
-                <button
-                  title={"Change executable for " + g.title}
-                  onClick={() => open(g.title)}
-                >
-                  <FolderOpen size={17} />
-                </button>
-              </div>
-            );
-          })}
-          {!rows.length && <p>{query ? "No matching games." : scan}</p>}
+          <div>
+            GameTime
+            <small>
+              ULTRA <span>v1.4</span>
+            </small>
+          </div>
         </div>
-        <p>
-          Select a game to change its cover or story estimate. F9 adds a death
-          and F10 undoes one with the selected modifiers.
-        </p>
-      </section>
-      {title !== null && (
-        <aside>
-          <form onSubmit={add}>
-            <div className="line">
-              <h2>Track an executable</h2>
-              <div className="spacer" />
-              <button type="button" onClick={() => edit(null)}>
-                <X />
+        <div className="railNav">
+          {sections.map(([name, Icon], i) => (
+            <React.Fragment key={name}>
+              {(i === 0 || i === 5) && (
+                <div className="group">{i ? "Preferences" : "Library"}</div>
+              )}
+              <button
+                aria-current={page === name ? "page" : undefined}
+                onClick={() => go(name)}
+              >
+                <Icon size={18} />
+                {name}
+                {name === "Games" && <small>{games.length}</small>}
+                {name === "Apps" && apps.length > 0 && (
+                  <small>{apps.length}</small>
+                )}
               </button>
+            </React.Fragment>
+          ))}
+        </div>
+        <div className="foot">
+          <div
+            className={
+              "track " +
+              (paused || scan !== "Tracking active" ? "inactive" : "")
+            }
+          >
+            <i />
+            {paused ? "Tracking paused" : scan}
+          </div>
+          <button className="secondary" onClick={toggle}>
+            {paused ? <Play /> : <Pause />}
+            {paused ? "Resume" : "Pause"} tracking
+          </button>
+        </div>
+      </div>
+      <div className="workspace">
+        <div className="content">
+          <header>
+            <h1>{page}</h1>
+            <div className="spacer" />
+            {(analytics || page === "Games" || isApp) && (
+              <nav>
+                {ranges.map((r, i) => (
+                  <button
+                    key={r}
+                    aria-pressed={settings.range === i}
+                    onClick={() => change("range", i)}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </nav>
+            )}
+          </header>
+          {paused && (
+            <div className="paused">
+              <Pause size={14} />
+              Playtime recording is paused.
+              <button onClick={toggle}>Resume</button>
             </div>
-            <p>
-              Enter a new title or reuse an existing title to replace its
-              executable and keep its history.
-            </p>
-            <input
-              autoFocus
-              required
-              maxLength={80}
-              placeholder="Game title"
-              value={title}
-              onChange={(e) => edit(e.target.value)}
+          )}
+          {(page === "Games" || isApp) && (
+            <Library
+              key={page}
+              {...{ controls, settings, change }}
+              games={isApp ? apps : games}
+              app={isApp}
             />
-            {error && <p role="alert">{error}</p>}
-            <button className="primary">
-              <FolderOpen size={18} /> Choose .exe
-            </button>
-          </form>
-        </aside>
+          )}
+          {page === "Appearance" && (
+            <Appearance
+              {...{ settings, change, accent, pick, background, setBg }}
+            />
+          )}
+          {page === "Settings" && (
+            <Settings
+              settings={settings}
+              change={change}
+              archived={list.filter((g) => g.archived)}
+              controls={controls}
+            />
+          )}
+          {page === "History" && (
+            <Timeline games={visible} from={from} to={to} />
+          )}
+          {["Insights", "Overview"].includes(page) && (
+            <Insights
+              {...{ games, from, to, controls, go }}
+              overview={page === "Overview"}
+            />
+          )}
+          <Counter games={games} showControls={page === "Overlay"} />
+        </div>
+      </div>
+      {popup?.type === "add" && (
+        <Program data={popup} save={save} close={() => modal(null)} />
       )}
-      {details && (
+      {popup?.type === "options" && (
+        <Options game={popup.game} controls={controls} />
+      )}
+      {popup?.type === "edit" && (
         <Details
-          game={details}
+          game={popup.game}
           api={api}
           setApi={setApi}
-          close={() => inspect(null)}
+          close={() => modal(null)}
         />
       )}
-      {picker && <Picker games={list} close={() => suggest(false)} />}
+      {popup?.type === "picker" && (
+        <Picker games={games} close={() => modal(null)} />
+      )}
+      {notice && (
+        <div role="status" className="toast">
+          {notice}
+          <button onClick={() => alert("")}>
+            <X size={16} />
+          </button>
+        </div>
+      )}
     </main>
   );
 }

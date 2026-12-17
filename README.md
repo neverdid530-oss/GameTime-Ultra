@@ -1,4 +1,4 @@
-# GameTime Ultra • v1.3.0
+# GameTime Ultra • v1.4.0
 
 Windows x64 playtime tracker built with React, Tauri 2, Rust and bundled SQLite.
 
@@ -6,15 +6,23 @@ Windows x64 playtime tracker built with React, Tauri 2, Rust and bundled SQLite.
 
 Extract the entire Windows ZIP into one folder. Keep WebView2Loader.dll beside gametime-ultra.exe. Double-click the EXE. Windows 10/11 x64 and Microsoft Edge WebView2 Runtime required. This build is unsigned. Keep one instance open or minimized while you play. Closing the window stops tracking.
 
-1. Launch a listed game. A pulse icon appears beside its name within a few seconds.
-2. For another game, choose **Add game**, enter a title and select the game executable. Use the actual running game file instead of a launcher. To rebind a game, use its folder button and keep the title unchanged. Each executable filename is unique.
-3. Use the pills to see local calendar periods including today. One year covers the past calendar year through today. All time includes only activity recorded by this app. Search narrows the table. Totals cover the full library. Use the three dots in the header to change accent colors.
+Close older versions before upgrading. Version 1.4 uses the same database and adds a preferences table. No import is required. Back up your existing database before upgrading.
+
+## Quick start
+
+1. Open **Games**. Starter entries can track matching processes without a linked path. Use **Play** on an unlinked title to choose its trusted local executable, then press **Play** again to launch it. When a store requires its launcher, start the game normally and let GameTime detect the running process.
+2. Use **Add game** or drop a local .exe into the window. You can also type just a filename for tracking without launching. Use the executable of the running game. Each filename can only be tracked once. Use the ••• menu to change an existing link.
+3. Star a favorite, search with Ctrl+K, toggle grid/list view or sort the library. The date pills use local calendar days. Library totals reflect the selected time range across the whole category. Not played and last played use lifetime history.
+4. Use **Apps** to track non-game software separately. Move an item between categories or archive it via •••. Archive hides the item and stops tracking without deleting records. Restore from Settings.
+5. **Pause tracking** stops adding time for games and apps. Processes are still detected. Resuming starts new sessions. Pausing ends on exit.
+6. **Overview** and **Insights** summarize games. **History** shows both games and apps. Sessions spanning date boundaries are clipped to the selected period. Weekday bars use local time.
+7. Choose **Appearance** to adjust poster size, accent, wallpaper and dimming. Click a poster to change it. Local JPG, PNG and WebP images work offline. **Settings** lets you pick the startup page.
 
 ## Detection and privacy
 
-The six starter entries are detection rules, not an inventory of installed games. Five match executable names. Wuthering Waves matches Client-Win64-Shipping.exe in a path containing Wuthering Waves (spaces optional). Rebind if the executable or install folder differs. Custom selections match full paths. Windows may restrict paths for protected processes. No game injection or memory inspection.
+The six starter entries are detection rules, not an inventory of installed games. Five match executable names. Wuthering Waves matches Client-Win64-Shipping.exe in a path containing Wuthering Waves (spaces optional). Rebind if the executable or install folder differs. Full paths require a path match. Filename-only rules match by name. Windows may restrict paths for protected processes. No game injection or memory inspection.
 
-The process scan runs every five seconds and only writes matching game sessions. It counts background and idle time while the process runs. Concurrent games contribute separately. Very short sessions may be missed. Sessions end at the last positive sample. Gaps exceeding 15 seconds split sessions to avoid counting sleep. A crash preserves the last checkpoint. Back up %APPDATA%/app.gametime.ultra/playtime.sqlite3 while closed before upgrades. The database includes custom paths. Keep it private.
+The process scan runs every five seconds and only writes matching game and app sessions. It counts background and idle time while the process runs. Concurrent games contribute separately. Very short sessions may be missed. Sessions end at the last positive sample. Gaps exceeding 15 seconds split sessions to avoid counting sleep. A crash preserves the last checkpoint. Back up %APPDATA%/app.gametime.ultra/playtime.sqlite3 while closed before upgrades. The database includes custom paths. Keep it private.
 
 ## Develop on Windows
 
@@ -24,27 +32,27 @@ Install Rust stable MSVC, Visual Studio Build Tools with Desktop development wit
     npm test
     npm run tauri dev
 
-Build the installer with npm run tauri build. Find it in src-tauri/target/release/bundle/nsis. GitHub Actions also builds the installer and runs the tests on Windows. To run Rust tests locally, build the frontend first with npm run build, then run cargo test --manifest-path src-tauri/Cargo.toml.
+Build the installer with npm run tauri build. Find it in src-tauri/target/release/bundle/nsis. The included GitHub Actions workflow is configured to build the installer and run tests on Windows. To run Rust tests locally, build the frontend first with npm run build, then run cargo test --manifest-path src-tauri/Cargo.toml.
 
 ## Smoke test
 
 Bind a test title to a known desktop program, run it for 30 seconds, close it and wait ten seconds. Check that its time stops, restart the tracker and verify the session persists. Repeat with your actual game.
 
 
-## v1.3 controls and data
-
-Close v1.0 before starting v1.3. The app reuses the same database and adds a deaths table. No export or import is needed.
+## Artwork, overlay and recommendations
 
 ### Phase 2 • Appearance
 
-Choose Theme to pick an accent or background. Backgrounds are resized to fit 1920 × 1080. Click a game title, enter your [SteamGridDB API key](https://www.steamgriddb.com/profile/preferences/api) in the app and search. Check the matched name before choosing a portrait and saving. Change the search text if needed. The key stays in memory until exit. Only searches send the key to SteamGridDB. Images load from its CDN, so covers need internet access. Theme, cover URLs, shortcut preset, completion flags and time estimates use local WebView storage.
+The six bundled posters are original illustrative artwork. Backgrounds are resized to fit 1920 × 1080. Click a game title, enter your [SteamGridDB API key](https://www.steamgriddb.com/profile/preferences/api) in the app and search. Check the matched name before choosing a portrait and saving. Change the search text if needed. The key stays in memory until exit. Only searches send the key to SteamGridDB. SteamGridDB covers load from its CDN and require internet access. Theme, local images, cover URLs, shortcut preset, completion flags and time estimates use local WebView storage.
 
 ### Phase 3 • Death counter
 
-Auto mode requires exactly one running game. Select a game to pin it manually until restart or until you return to Auto. The count belongs to that game across all sessions and date ranges. Ctrl + Shift + F9 adds one, Ctrl + Shift + F10 subtracts one. You can switch Ctrl to Alt or disable shortcuts. The on-screen +/- controls work independently. If a hotkey conflicts, select another preset. Click Show overlay and drag the translucent panel into position. Use windowed or borderless mode. Exclusive fullscreen may obscure it.
+Open Overlay in the sidebar. Auto mode requires exactly one running game. Select a game to pin it manually until restart or until you return to Auto. The count belongs to that game across all sessions and date ranges. Ctrl + Shift + F9 adds one, Ctrl + Shift + F10 subtracts one. You can switch Ctrl to Alt or disable shortcuts. The on-screen +/- controls work independently. If a hotkey conflicts, select another preset. Click Show overlay and drag the translucent panel into position. Use windowed or borderless mode. Exclusive fullscreen may obscure it.
 
 ### Phase 4 • Time estimates and recommendations
 
 Click a game and use Look up to open HowLongToBeat in your browser. Enter main-story hours manually and save. Clear the field for open-ended games. Initial estimates for Elden Ring, Cyberpunk 2077 and Red Dead Redemption 2 are snapshots from [NORVA's PC table](https://norva.pro/platform/pc.html) based on HowLongToBeat submissions. No live sync. The bar compares all recorded hours with the estimate and caps at 100%. Mark Finished separately to exclude completed games.
 
 What to play prioritizes games whose estimated remaining time fits your budget and then typical session lengths close to it. Finished and running games are omitted. Another pick cycles through the ranked results. The starter list is included even if those games aren't installed.
+
+The Inter and Space Grotesk font licenses are included in public/. The portable ZIP also includes copies of both licenses.

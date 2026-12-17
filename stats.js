@@ -49,3 +49,86 @@ export function recommend(games, minutes) {
     })
     .sort((a, b) => b.score - a.score);
 }
+
+export const starter = [
+  "Wuthering Waves",
+  "Cyberpunk 2077",
+  "Red Dead Redemption 2",
+  "Elden Ring",
+  "Genshin Impact",
+  "Honkai Star Rail",
+];
+export function last(g) {
+  return g.sessions[0]?.[1] || 0;
+}
+export function filterLibrary(games, query, filter, sort) {
+  const search = query.trim().toLowerCase();
+  const byTitle = (a, b) =>
+    a.title.localeCompare(b.title, undefined, { numeric: true });
+  const order = {
+    "Last played": (a, b) =>
+      Number(b.live) - Number(a.live) ||
+      last(b) - last(a) ||
+      (starter.indexOf(a.title) + 1 || 99) -
+        (starter.indexOf(b.title) + 1 || 99),
+    Playtime: (a, b) => b.time - a.time,
+    Sessions: (a, b) => b.count - a.count,
+    Name: byTitle,
+  };
+  return games
+    .filter(
+      (g) =>
+        (g.title + " " + g.exe).toLowerCase().includes(search) &&
+        {
+          All: true,
+          Favorites: g.favorite,
+          Running: g.live,
+          "Not used": !g.live && !g.sessions.length,
+          "Not played": !g.live && !g.sessions.length,
+          Finished: g.done,
+        }[filter],
+    )
+    .sort((a, b) => (order[sort] || order.Name)(a, b) || byTitle(a, b));
+}
+export function history(games, from, to) {
+  return games
+    .flatMap((g) =>
+      g.sessions.map(([a, b]) => ({
+        game: g,
+        begin: Math.max(a, from),
+        end: Math.min(b, to),
+      })),
+    )
+    .filter((s) => s.end > s.begin)
+    .sort((a, b) => b.begin - a.begin);
+}
+export function weekBuckets(entries) {
+  const result = Array(7).fill(0);
+  for (const { begin, end } of entries) {
+    let cursor = begin;
+    while (cursor < end) {
+      const d = new Date(cursor * 1000),
+        idx = (d.getDay() + 6) % 7;
+      d.setHours(24, 0, 0, 0);
+      const next = Math.min(end, +d / 1000);
+      if (next <= cursor) break;
+      result[idx] += next - cursor;
+      cursor = next;
+    }
+  }
+  return result;
+}
+export function duration(t) {
+  const value = Math.max(0, Math.floor(t));
+  if (!value) return "0m";
+  if (value < 60) return value + "s";
+  if (value < 3600)
+    return (
+      Math.floor(value / 60) +
+      "m" +
+      (value % 60 ? " " + (value % 60) + "s" : "")
+    );
+  return (
+    Math.floor(value / 3600) + "h " + Math.floor((value % 3600) / 60) + "m"
+  );
+}

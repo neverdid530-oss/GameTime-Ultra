@@ -1,0 +1,470 @@
+import React, { useState, useEffect, useRef } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import {
+  Search,
+  LayoutGrid,
+  List,
+  Star,
+  Clock3,
+  Play,
+  Ellipsis,
+  Plus,
+  Dices,
+  Activity,
+  Monitor,
+  ArrowDownWideNarrow,
+  ChevronDown,
+  FolderOpen,
+  X,
+  Link2,
+  Image,
+  Archive,
+  ArrowRightLeft,
+  Check,
+  Gamepad2,
+  Hourglass,
+  Layers,
+  CheckCircle2,
+} from "lucide-react";
+import { starter, last, duration, filterLibrary } from "./stats";
+
+export function Art({ game: g }) {
+  const index = starter.indexOf(g.title),
+    [bad, error] = useState("");
+  const hue = Array.from(g.title).reduce(
+    (acc, c) => (acc * 31 + c.codePointAt(0)) % 360,
+    211,
+  );
+  return (
+    <span className="art" aria-hidden="true">
+      {g.cover && g.cover !== bad ? (
+        <img src={g.cover} alt="" onError={() => error(g.cover)} />
+      ) : index >= 0 ? (
+        <span
+          className="tile"
+          style={{
+            backgroundPosition:
+              (index % 3) * 50 + "% " + Math.floor(index / 3) * 100 + "%",
+          }}
+        />
+      ) : (
+        <span className="blank" style={{ "--hue": hue }}>
+          {g.title
+            .split(/\s+/)
+            .map((w) => w[0])
+            .join("")
+            .toUpperCase()
+            .slice(0, 2)}
+        </span>
+      )}
+    </span>
+  );
+}
+function lastLabel(g) {
+  if (g.live) return "Running now";
+  if (!last(g)) return "Never played";
+  const then = new Date(last(g) * 1000),
+    today = new Date();
+  if (then.toDateString() === today.toDateString()) return "Played today";
+  today.setDate(today.getDate() - 1);
+  if (then.toDateString() === today.toDateString()) return "Played yesterday";
+  return (
+    "Last played " +
+    then.toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      ...(then.getFullYear() !== new Date().getFullYear()
+        ? { year: "2-digit" }
+        : {}),
+    })
+  );
+}
+export function Progress({ game: g }) {
+  const label = g.done
+    ? "Finished"
+    : g.goal
+      ? (g.elapsed / 3600).toFixed(1) + " / " + g.goal + " h"
+      : "Set target";
+  return (
+    <div className="progress">
+      <span>{label}</span>
+      <div className="bar">
+        <div
+          style={{
+            width:
+              (g.done
+                ? 100
+                : g.goal
+                  ? Math.min(100, g.elapsed / 36 / g.goal)
+                  : 0) + "%",
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+export function GameCard({ game: g, controls }) {
+  const { modal, pref, launch, launching } = controls;
+  const action = g.live
+    ? "Running"
+    : launching[g.title]
+      ? "Starting…"
+      : g.app
+        ? "Open"
+        : "Play";
+  const title = g.live
+    ? "Currently running"
+    : !g.path
+      ? "Choose an executable to launch " + g.title
+      : "Launch " + g.title;
+  const toggleFavorite = () => pref(g, "favorite", !g.favorite);
+  return (
+    <div className="entry">
+      <button
+        className="poster"
+        aria-label={"Edit " + g.title}
+        onClick={() => modal({ type: "edit", game: g })}
+      >
+        <Art game={g} />
+        <span className="caption">
+          <strong title={g.title}>{g.title}</strong>
+          <span className="captionStats">
+            <Clock3 size={13} />
+            {duration(g.time)} <i /> {g.count} session{g.count === 1 ? "" : "s"}
+          </span>
+          <span className="last">
+            {g.app && !g.live
+              ? lastLabel(g).replace("played", "used").replace("Played", "Used")
+              : lastLabel(g)}
+          </span>
+        </span>
+      </button>
+      {g.live && (
+        <span className="running">
+          <i />
+          Live
+        </span>
+      )}
+      <button
+        aria-pressed={g.favorite}
+        title={g.favorite ? "Remove from favorites" : "Add to favorites"}
+        onClick={toggleFavorite}
+        className="favorite"
+      >
+        <Star size={17} fill={g.favorite ? "currentColor" : "none"} />
+      </button>
+      <div className="extra">
+        {g.app ? <small>{g.exe}</small> : <Progress game={g} />}
+      </div>
+      <div className="actions">
+        <button
+          disabled={!!launching[g.title] || g.live}
+          className={"primary " + (g.live ? "live" : "")}
+          onClick={() => launch(g)}
+          title={title}
+        >
+          {g.live ? (
+            <Activity size={16} />
+          ) : (
+            <Play size={14} fill="currentColor" />
+          )}
+          {action}
+        </button>
+        <button
+          className="more"
+          aria-label={"Options for " + g.title}
+          onClick={() => modal({ type: "options", game: g })}
+        >
+          <Ellipsis size={19} />
+        </button>
+      </div>
+    </div>
+  );
+}
+export function Summary({ games, app = false }) {
+  const total = games.reduce((s, g) => s + g.time, 0),
+    count = games.reduce((s, g) => s + g.count, 0);
+  return (
+    <div className="summary">
+      {app ? <Monitor /> : <Gamepad2 />}
+      {games.length} {app ? "app" : "game"}
+      {games.length === 1 ? "" : "s"}
+      <i />
+      <Clock3 />
+      {duration(total)} {app ? "tracked" : "played"}
+      <i />
+      <Layers />
+      {count} session{count === 1 ? "" : "s"}
+    </div>
+  );
+}
+export function Library({ games, app, controls, settings, change }) {
+  const [query, search] = useState(""),
+    [filter, choose] = useState("All");
+  const { view, sort, size } = settings;
+  const input = useRef(null);
+  useEffect(() => {
+    const key = (e) => {
+      if (
+        e.ctrlKey &&
+        e.key.toLowerCase() === "k" &&
+        !document.querySelector("aside")
+      ) {
+        e.preventDefault();
+        input.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+  const rows = filterLibrary(games, query, filter, sort);
+  const filters = [
+    ["All", null],
+    ["Favorites", Star],
+    ["Running", Activity],
+    [app ? "Not used" : "Not played", Hourglass],
+    ...(app ? [] : [["Finished", CheckCircle2]]),
+  ];
+  return (
+    <>
+      <Summary games={games} app={app} />
+      <div className="toolbar">
+        <div className="line">
+          <label className="search">
+            <Search size={17} />
+            <input
+              ref={input}
+              type="search"
+              value={query}
+              placeholder={app ? "Search apps" : "Search games"}
+              onChange={(e) => search(e.target.value)}
+            />
+            {!query && <kbd>Ctrl K</kbd>}
+          </label>
+          <div className="spacer" />
+          {!app && (
+            <button
+              className="secondary dice"
+              disabled={!games.length}
+              onClick={() => controls.modal({ type: "picker" })}
+            >
+              <Dices size={17} />
+              What to play
+            </button>
+          )}
+          <button
+            className="primary"
+            onClick={() => controls.modal({ type: "add", app })}
+          >
+            <Plus size={18} />
+            Add {app ? "app" : "game"}
+          </button>
+        </div>
+        <div className="line filters">
+          <div className="line categories">
+            {filters.map(([f, Icon]) => (
+              <button
+                key={f}
+                aria-pressed={filter === f}
+                onClick={() => choose(f)}
+              >
+                {Icon && <Icon size={14} />}
+                {f}
+              </button>
+            ))}
+          </div>
+          <div className="spacer" />
+          <div className="line viewTools">
+            <label className="sorting">
+              <ArrowDownWideNarrow size={16} />
+              <select
+                aria-label="Sort library"
+                value={sort}
+                onChange={(e) => change("sort", e.target.value)}
+              >
+                {["Last played", "Name", "Playtime", "Sessions"].map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+              <ChevronDown size={13} />
+            </label>
+            <div className="switch">
+              {[
+                ["Grid", LayoutGrid],
+                ["List", List],
+              ].map(([v, Icon]) => (
+                <button
+                  key={v}
+                  aria-pressed={v === view}
+                  aria-label={v + " view"}
+                  title={v + " view"}
+                  onClick={() => change("view", v)}
+                >
+                  <Icon size={17} />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+      {rows.length ? (
+        <div className={view === "Grid" ? "grid " + size : "list"}>
+          {rows.map((g) => (
+            <GameCard game={g} controls={controls} key={g.title} />
+          ))}
+        </div>
+      ) : (
+        <div className="empty panel">
+          <Search />
+          <h2>
+            {games.length
+              ? "No matches"
+              : "Add your first " + (app ? "app" : "game")}
+          </h2>
+          {games.length ? (
+            <button
+              className="secondary"
+              onClick={() => {
+                search("");
+                choose("All");
+              }}
+            >
+              Clear filters
+            </button>
+          ) : (
+            <p>Drop an .exe file here or choose Add {app ? "app" : "game"}.</p>
+          )}
+        </div>
+      )}
+      <p className="hint">
+        Drop .exe files here to add them. Select a poster to change its artwork.
+      </p>
+    </>
+  );
+}
+export function Options({ game: g, controls }) {
+  const { modal, pref } = controls;
+  return (
+    <aside>
+      <div className="panel modal options">
+        <div className="line">
+          <h2>{g.title}</h2>
+          <div className="spacer" />
+          <button onClick={() => modal(null)} aria-label="Close">
+            <X />
+          </button>
+        </div>
+        <p className="filePath">{g.path || g.exe}</p>
+        <button onClick={() => modal({ type: "edit", game: g })}>
+          <Image />
+          Artwork {g.app ? "" : "& completion"}
+        </button>
+        <button onClick={() => modal({ type: "add", game: g, app: g.app })}>
+          <Link2 />
+          {g.path ? "Change executable" : "Link executable"}
+        </button>
+        <button onClick={() => pref(g, "app", !g.app)}>
+          <ArrowRightLeft />
+          Move to {g.app ? "Games" : "Apps"}
+        </button>
+        <button onClick={() => pref(g, "archived", true)}>
+          <Archive />
+          Archive and stop tracking
+        </button>
+        <small>
+          Restore archived titles in Settings. Your history stays saved.
+        </small>
+      </div>
+    </aside>
+  );
+}
+export function Program({ data, save, close }) {
+  const { game, app, drop } = data;
+  const [title, setTitle] = useState(game?.title || ""),
+    [value, setValue] = useState(drop || game?.path || ""),
+    [error, fail] = useState(""),
+    [busy, wait] = useState(false);
+  async function browse() {
+    try {
+      const path = await invoke("browse");
+      if (path) setValue(path);
+    } catch (e) {
+      fail(String(e));
+    }
+  }
+  const defaultTitle = value
+    .split(/[\\/]/)
+    .pop()
+    .replace(/\.exe$/i, "")
+    .replace(/[_-]+/g, " ");
+  return (
+    <aside>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          wait(true);
+          try {
+            await save({
+              title: title.trim() || defaultTitle,
+              value,
+              replace: !!game,
+              appKind: app,
+            });
+          } catch (e) {
+            fail(String(e));
+          } finally {
+            wait(false);
+          }
+        }}
+      >
+        <div className="line">
+          <h2>{game ? "Link executable" : "Add " + (app ? "app" : "game")}</h2>
+          <div className="spacer" />
+          <button type="button" onClick={close} aria-label="Close">
+            <X />
+          </button>
+        </div>
+        <p>
+          {game
+            ? "Choose a trusted .exe for " +
+              game.title +
+              ". This will keep your history."
+            : "Use the program itself for tracking, rather than a launcher."}
+        </p>
+        <label className="field">
+          Title
+          <input
+            autoFocus
+            disabled={!!game}
+            placeholder={defaultTitle || "Display name"}
+            value={title}
+            maxLength={80}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+        </label>
+        <label className="field">
+          Executable path or filename
+          <input
+            required
+            value={value}
+            placeholder={game?.exe || "Game.exe"}
+            onChange={(e) => setValue(e.target.value)}
+          />
+        </label>
+        <button type="button" className="secondary" onClick={browse}>
+          <FolderOpen size={17} />
+          Browse for .exe
+        </button>
+        <p>
+          Filenames enable tracking only. Choose a full path for the{" "}
+          {app ? "Open" : "Play"} button. Saving will not launch anything.
+        </p>
+        {error && <p role="alert">{error}</p>}
+        <button className="primary" disabled={busy}>
+          <Check size={17} />
+          {game ? "Save link" : "Add " + (app ? "app" : "game")}
+        </button>
+      </form>
+    </aside>
+  );
+}
