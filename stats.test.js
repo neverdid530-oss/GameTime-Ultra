@@ -484,3 +484,26 @@ test("streak crosses midnight and resets on missing day", () => {
   assert.equal(milestones.at(-1).value, 3);
   assert.equal(milestones.at(-1).levels[0].at, day(3));
 });
+import {events,moveItem,nextEvent,shift} from './planner.js'
+const plan={id:'one',date:'2026-12-18',start:'23:30',end:'00:15',repeat:'Daily',days:[1,5],skip:[],done:[]}
+test('planner shows a cross-midnight task while it is running',()=>{
+ const event=nextEvent([plan],+new Date('2026-12-19T00:05'))
+ assert.equal(event.day,plan.date)
+ assert.equal(event.until-event.from,45*60000)
+})
+test('rescheduling a recurring task preserves the rest of its series',()=>{
+ const list=moveItem([plan],plan.id,plan.date,'2026-12-20','new')
+ assert.equal(events(list,plan.date).length,0)
+ assert.equal(events(list,'2026-12-19').length,1)
+ assert.equal(events(list,'2026-12-20').length,2)
+ assert.equal(events(list,'2026-12-21').length,1)
+})
+test('completion is per date and monthly tasks skip impossible dates',()=>{
+ assert.equal(events([{...plan,done:[plan.date]}],'2026-12-19')[0].checked,false)
+ const monthly={...plan,date:'2026-01-31',repeat:'Monthly'}
+ assert.equal(nextEvent([monthly],+new Date('2026-02-01T10:00')).day,'2026-03-31')
+})
+test('weekday choices respect local dates',()=>{
+ assert.equal(shift('2026-12-31',1),'2027-01-01')
+ assert.equal(nextEvent([{...plan,repeat:'Weekdays'}],+new Date('2026-12-19T12:00')).day,'2026-12-21')
+})

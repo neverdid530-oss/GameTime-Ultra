@@ -1,0 +1,46 @@
+.aurLine,.nextAur{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.aurLine>:first-child:not(svg,button,label){margin-right:auto}
+.aurPlan{container-type:inline-size}
+.aurPlan h2,.aurEdit h2{margin:0}
+.aurPlan small,.nextAur small{color:var(--muted);font-size:.86em;letter-spacing:.04em}
+.aurDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.aurDays button{display:grid;gap:5px;justify-items:center;padding:10px 2px;height:auto}
+.aurDays button b{font-size:1.38em}
+.aurDays button[data-current=true]{outline:1px solid var(--accent)}
+.aurDays button span{font-size:.8em}
+.aurPlan progress{accent-color:var(--accent);width:100%;height:6px}
+.aurEmpty{text-align:center;padding:44px}
+.aurEmpty svg,.nextAur svg{color:var(--bright)}
+.aurDesc{flex:1;min-width:120px;overflow-wrap:anywhere}
+.aurDesc>*{display:block;margin:4px 0}
+.aurTask{border-left:4px solid var(--accent);cursor:grab}
+.aurTask[data-priority=High]{border-left-color:#ff697d}
+.aurTask[data-priority=Low]{border-left-color:#55cab5}
+.aurTask[data-done=true] .aurDesc b{text-decoration:line-through;opacity:.65}
+.aurTask strong{font-variant-numeric:tabular-nums;color:var(--bright)}
+.aurEdit label{display:grid;gap:6px;flex:1;text-transform:capitalize}
+.aurEdit input,.aurEdit select{width:100%;min-width:0;text-transform:none}
+main .nextAur{justify-content:flex-start;padding:18px 22px;width:100%;text-align:left;height:auto;background:linear-gradient(120deg,color-mix(in srgb,var(--accent) 14%,var(--surface)),var(--surface));margin-bottom:16px}
+.nextAur span:first-of-type{flex:1;display:grid;gap:4px;overflow-wrap:anywhere}
+.aurMini{background:linear-gradient(125deg,#302144,#151328);border:1px solid #e9cfff47;border-radius:18px;padding:17px;color:#fcf5ff;display:grid;gap:14px;font:15px Nunito,sans-serif;max-height:100vh;overflow:auto;overflow-wrap:anywhere}
+.aurMini small{color:#e1c8ef}.aurMini strong{color:#ffa2db}.aurMini button{background:#ffffff16;color:white;border:1px solid #ffffff22;border-radius:10px;padding:7px 11px}
+.aurMini .aurDesc b,.aurMini small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aurMini>*{min-width:0}
+@keyframes aurOpen{from{opacity:.12;transform:translateY(7px)}to{opacity:1;transform:none}}
+@keyframes aurZoom{from{scale:1}to{scale:1.065}}
+@keyframes aurJump{50%{translate:0 -8px;rotate:5deg}}
+@media(prefers-reduced-motion:no-preference){
+main[data-motion=true] .content>header,main[data-motion=true] .aurTask,main[data-motion=true] .aurEdit{animation:aurOpen var(--tempo,.3s) ease-out}
+main[data-motion=true] .grid .entry{transition:translate var(--tempo,.3s),box-shadow var(--tempo,.3s)}
+main[data-motion=true] .grid .entry:hover{translate:0 -5px;box-shadow:0 14px 28px #0003}
+main[data-mode=Cinematic][data-motion=true] .cinema>img,main[data-mode=Cinematic][data-motion=true] .cinema>.art{animation:aurZoom 14s ease-in-out infinite alternate}
+main[data-motion=true] .aurTask[data-done=true] button:first-of-type{animation:aurJump .35s ease}
+.floatingCat[data-react=true] .kitty{animation:aurJump .55s ease 3}
+}
+main[data-motion=false] *,body:has(.floatingCat[data-still=true]) .kitty,body:has(.floatingCat[data-still=true]) .blink{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.aurRecent{display:flex;overflow-x:auto;gap:10px;margin:0 0 14px;padding-bottom:6px;scroll-snap-type:x proximity}
+main .aurRecent button{display:flex;align-items:center;gap:10px;padding:5px 14px 5px 6px;height:auto;scroll-snap-align:start;flex:none}
+.aurRecent .art{width:29px}
+.aurRecent span:last-child{max-width:200px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.uHud [title=Schedule]{max-width:100%;overflow:hidden;text-overflow:ellipsis;display:block}

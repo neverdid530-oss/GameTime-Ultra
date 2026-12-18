@@ -144,7 +144,7 @@ export function useDesktop(s, toast) {
     };
   }, [s.pad]);
 }
-function Kitty({ color = "#ff9dd3" }) {
+function Kitty({ color = "#ff9dd3",accessory="Star" }) {
   return (
     <svg viewBox="0 0 140 122" aria-hidden="true" className="kitty">
       <path
@@ -172,16 +172,25 @@ function Kitty({ color = "#ff9dd3" }) {
       <path fill="#ff8fb6" d="M26 26L27 43L41 34ZM114 26L113 43L99 34Z" />
       <ellipse cx="36" cy="80" rx="8" ry="4" fill="#ffb7cd" />
       <ellipse cx="104" cy="80" rx="8" ry="4" fill="#ffb7cd" />
-      <path
+      {accessory==="Bow"?<path fill="#ec5088" d="M45 7L70 16L95 7V31L70 22L45 31Z"/>:accessory==="Moon"?<path fill="#fff2ba" d="M72 4 A14 14 0 1 0 84 24 Q64 25 72 4"/>:accessory==="None"?null:<path
         fill="#fff0ac"
         stroke="#cf8159"
         strokeWidth="1.5"
         d="M70 10L75 21L87 23L78 31L81 43L70 37L59 43L62 31L53 23L65 21Z"
       />
-    </svg>
+    } </svg>
   );
 }
 export function Pet() {
+  const [playing,setPlaying]=useState(localStorage.auroraGame||"")
+  const [heart,pet]=useState(false)
+  useEffect(()=>{
+   const sync=()=>setPlaying(localStorage.auroraGame||"")
+   window.addEventListener("storage",sync)
+   return ()=>window.removeEventListener("storage",sync)
+  },[])
+  useEffect(()=>{if(playing)pet(true)},[playing])
+  useEffect(()=>{if(!heart)return;const id=setTimeout(()=>pet(false),2300);return ()=>clearTimeout(id)},[heart])
   const [s, set] = useState(() => JSON.parse(localStorage.preferences || "{}"));
   useEffect(() => {
     const sync = () => set(JSON.parse(localStorage.preferences || "{}"));
@@ -189,18 +198,18 @@ export function Pet() {
     return () => window.removeEventListener("storage", sync);
   }, []);
   return (
-    <div className="floatingCat">
+    <div className="floatingCat" data-still={!s.motion||s.motionMode==="Minimal"||(s.eco&&!!playing)} data-react={heart} title={playing||"Pet me"}>
       <button title="Hide" onClick={() => desktop("pet", false)}>
         <X size={14} />
       </button>
       <div
         onMouseDown={(e) => {
-          if (e.button === 0) desktop("drag");
+          if (e.button === 0) {pet(true);desktop("drag");}
         }}
       >
-        <Kitty color={s.catColor} />
+        <Kitty color={s.catColor} accessory={s.accessory} />
       </div>
-      <button onClick={() => desktop("open")}>{s.catName || "Mochi"}</button>
+      <button onClick={() => desktop("open")}>{heart?"♥ ":playing?"🎮 ":""}{s.catName || "Mochi"}</button>
     </div>
   );
 }
@@ -368,8 +377,9 @@ function Desktop({ s, change, controls }) {
         </small>
       </section>
       <section className="panel catCard">
-        <Kitty color={s.catColor} />
+        <Kitty color={s.catColor} accessory={s.accessory} />
         <h2>Desktop companion</h2>
+        <label>Accessory <select value={s.accessory||"Star"} onChange={e=>change("accessory",e.target.value)}>{["Star","Bow","Moon","None"].map(k=><option key={k}>{k}</option>)}</select></label>
         <p>Drag the cat to move it. Select its name to reopen GameTime.</p>
         <div className="line wrap">
           <input

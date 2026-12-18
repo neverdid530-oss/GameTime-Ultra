@@ -389,7 +389,7 @@ export function Preferences({
                                   "dim",
                                   "curve",
                                   "blur",
-                                  "motion",
+                                  "motion","speed","motionMode",
                                 ].map((k) => [k, s[k]]),
                               ),
                               accent,
@@ -490,7 +490,13 @@ export function Preferences({
                   <Toggle name="Motion" value={s.motion} set={set("motion")} />
                 </Row>
                 <Row
-                  name="Dynamic themes"
+                  name="Animation style" desc="Minimal disables motion. Cinematic adds slow camera movement to banners.">
+                  {dropdown("motionMode","Animation style",["Minimal","Smooth","Cinematic"])}
+                </Row>
+                <Row name="Transition speed" desc="Adjust page transitions and cover hover effects.">
+                  {dropdown("speed","Transition speed",["Fast","Normal","Slow"])}
+                </Row>
+                <Row name="Dynamic themes"
                   desc="Give each running game its own accent. Your saved color returns when all games close."
                 >
                   <Toggle
@@ -688,7 +694,7 @@ export function Preferences({
                   name="GameTime Ultra"
                   desc="Windows desktop · Tauri, React and SQLite"
                 >
-                  <b>v3.0.0</b>
+                  <b>v3.1.0</b>
                 </Row>
                 <Row
                   name="Database backup"

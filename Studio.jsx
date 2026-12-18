@@ -1,3 +1,4 @@
+import {nextEvent} from "./planner";
 import React, { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { fonts, hours } from "./ultimate.js";
@@ -19,6 +20,7 @@ const fields = [
   "Mascot",
   "GPU",
   "FPS",
+  "Schedule",
 ];
 function preset(i) {
   return {
@@ -38,13 +40,14 @@ function preset(i) {
   };
 }
 function profile(title) {
-  return (
+  const p = (
     JSON.parse(
       localStorage.getItem("hud:" + title) ||
         localStorage.getItem("hud:") ||
         "null",
     ) || preset(1)
   );
+  return {...p,order:[...new Set([...p.order,...fields])]};
 }
 function Card({ p, name, n, session, total, drag }) {
   const [meter, set] = useState(null);
@@ -61,7 +64,9 @@ function Card({ p, name, n, session, total, drag }) {
     const id = setInterval(sample, 2000);
     return () => clearInterval(id);
   }, [stats]);
+  const task=p.widgets.includes("Schedule")?nextEvent(JSON.parse(localStorage.getItem("aurora.planner")||"[]"),Date.now()):null
   const values = {
+    Schedule: task ? task.start+" · "+task.title : "Nothing scheduled",
     Title: name || "Waiting for game",
     Session: (
       <>

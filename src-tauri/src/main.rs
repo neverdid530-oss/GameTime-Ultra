@@ -369,7 +369,7 @@ fn main() {
             library::pause_tracking,
             library::launch,
             features::keys,
-            detection::return_game, features::metadata, features::usage, performance::capture, features::reference, features::counter,
+            detection::extra_paths,detection::return_game, features::metadata, features::usage, performance::capture, features::reference, features::counter,
             features::hud,
             features::artwork,
             features::lookup

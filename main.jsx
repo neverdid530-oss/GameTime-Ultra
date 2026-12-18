@@ -1,7 +1,8 @@
 import { ProcessTable, ProcessDialog } from "./Processes";
 import { Hero, Wellbeing } from "./Ultimate.jsx";
 import { useAutoArt } from "./SteamGrid";
-import { ListTree, Radar } from "lucide-react";
+import { Weekly,Recent,Mini, Schedule, Upcoming, Reminders, Reminder } from "./Aurora";
+import { ListTree, Radar,CalendarCheck,PanelTop } from "lucide-react";
 import React, { useEffect, useState, useRef, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -52,6 +53,7 @@ const sections = [
   ["Processes", ListTree],
   ["Discovered", Radar],
   ["History", History],
+  ["Schedule", CalendarCheck],
   ["Heatmap", CalendarDays],
   ["Wrapped", Sparkles],
 
@@ -65,7 +67,7 @@ const sections = [
 const defaults = {
   home: "Games",
   font: "Theme default",
-  motion: true,
+  motion: true, motionMode:"Smooth",speed:"Normal",
   eco: true,
   glass: 95,
   theme: themeDefaults(localStorage),
@@ -314,6 +316,10 @@ function App() {
     analytics = ["Insights", "Overview"].includes(page);
   const activeGame = runningGame(games);
   useAutoArt(activeGame, api, settings.autoArt, bump, toast);
+  useEffect(()=>{
+    const name=activeGame?.title||""
+    if(localStorage.auroraGame!==name)localStorage.auroraGame=name
+  },[activeGame?.title])
   const tone = useCoverTone(activeGame, settings.dynamic);
   const accent =
     settings.dynamic && activeGame
@@ -341,13 +347,15 @@ function App() {
             : settings.theme
       }
       data-type={settings.font !== "Theme default"}
-      data-motion={settings.motion && !(settings.eco && activeGame)}
+      data-mode={settings.motionMode}
+      data-motion={settings.motion && settings.motionMode!=="Minimal" && !(settings.eco && activeGame)}
       data-glass={settings.glass !== 95}
       data-large={settings.text >= 135}
       data-photo={!!background}
       style={{
         "--curve": (settings.curve ?? 16) + "px",
         "--blur": (settings.blur ?? 0) + "px",
+        "--tempo":({Fast:".16s",Normal:".32s",Slow:".6s"})[settings.speed],
         "--customFont": settings.font,
         "--glass": settings.glass + "%",
         "--text": settings.text / 100,
@@ -381,7 +389,7 @@ function App() {
           <div>
             GameTime
             <small>
-              ULTRA <span>v3.0</span>
+              ULTRA <span>v3.1</span>
             </small>
           </div>
         </div>
@@ -411,6 +419,7 @@ function App() {
           ))}
         </div>
         <div className="foot">
+          <button onClick={()=>invoke("desktop",{action:"mini",enable:true}).catch(e=>toast(String(e)))}><PanelTop size={16}/> Mini Mode</button>
           <div
             className={
               "track " +
@@ -428,7 +437,7 @@ function App() {
       </div>
       <div className="workspace">
         <div className="content">
-          <header>
+          <header key={page}>
             <h1>
               {navLabel(page)}
               {midnight && <NightCharm />}
@@ -456,6 +465,11 @@ function App() {
             </div>
           )}
           {page === "Games" && <Hero games={games} controls={controls} />}
+          {page==="Insights"&&<Weekly games={games} now={to}/>}
+          {page==="Games"&&<Recent games={games} controls={controls}/>}
+          <Reminders toast={toast}/>
+          {page==="Schedule"&&<Schedule games={games} controls={controls}/>}
+          {page==="Overview"&&<Upcoming go={go}/>}
           {page === "Overview" && <Wellbeing games={visible} now={to} />}
           {(page === "Games" || isApp) && (
             <Library
@@ -582,7 +596,8 @@ function App() {
 }
 const overlay = getCurrentWindow().label === "overlay";
 const pet = getCurrentWindow().label === "pet";
-if (overlay || pet) document.body.style.background = "transparent";
+const label=getCurrentWindow().label;
+if (overlay || pet || label==="mini" || label==="reminder") document.body.style.background = "transparent";
 createRoot(document.getElementById("root")).render(
-  pet ? <Pet /> : overlay ? <Counter overlay /> : <App />,
+  label==="mini"?<Mini/>:label==="reminder"?<Reminder/>:pet ? <Pet /> : overlay ? <Counter overlay /> : <App />,
 );

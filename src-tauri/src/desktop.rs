@@ -37,6 +37,20 @@ pub async fn desktop(app:tauri::AppHandle,action:String,enable:bool)->ResultStr<
         }
         "full"=>app.get_webview_window("main").ok_or("Missing main window")?.set_fullscreen(enable).map_err(err)?,
         "open"=>show(&app),
+        "mini"|"reminder"|"moveMini"=>{
+            let alert=action=="reminder";
+            let label=if alert {"reminder"}else{"mini"};
+            if let Some(w)=app.get_webview_window(label){
+                if action=="moveMini"{w.start_dragging().map_err(err)?}
+                else if enable{w.show().map_err(err)?}else{w.hide().map_err(err)?}
+            }else if enable{
+                tauri::WebviewWindowBuilder::new(&app,label,tauri::WebviewUrl::App("index.html".into()))
+                    .title(if alert{"Schedule reminder"}else{"GameTime Mini"})
+                    .inner_size(350.,if alert {145.}else{260.}).decorations(false)
+                    .transparent(true).always_on_top(true).focused(!alert).resizable(false)
+                    .skip_taskbar(true).shadow(false).build().map_err(err)?;
+            }
+        }
         "pet"|"drag"=>{
             if let Some(w)=app.get_webview_window("pet"){
                 if action=="drag"{w.start_dragging().map_err(err)?}

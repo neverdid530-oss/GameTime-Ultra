@@ -215,6 +215,16 @@ export function Wellbeing({ games, now }) {
   );
 }
 export function About({ game: g, controls, credentials, info, setInfo, tab }) {
+  const [extra,paths]=useState([])
+  const [problem,warn]=useState("")
+  async function manage(action,path=null){
+    try{
+      if(action==="add"){path=await invoke("browse");if(!path)return}
+      const list=await invoke("extra_paths",{title:g.title,action,path})
+      paths(list||[]);warn("")
+    }catch(err){warn(String(err))}
+  }
+  useEffect(()=>{if(tab==="Files"&&!g.app)manage("list")},[tab,g.title])
   const [results, set] = useState([]),
     [status, msg] = useState(""),
     [zoom, view] = useState(""),
@@ -347,6 +357,11 @@ export function About({ game: g, controls, credentials, info, setInfo, tab }) {
         <>
           <p>Launch · {g.path || g.exe}</p>
           <p>Tracking · {g.tracking_path || g.exe}</p>
+          {!g.app&&<section className="panel flow"><h3>Alternative game executables</h3>
+          <p>Choose the actual game clients started by your launcher. Multiple clients count as one session. The launch file stays the same.</p>
+          {extra.map(p=><div className="line wrap" key={p}>{p}{action("Remove",()=>manage("remove",p))}</div>)}
+          {action("Add tracking executable",()=>manage("add"))}
+          {problem&&<p role="alert">{problem}</p>}</section>}
           {action("Manage executable", () =>
             controls.modal({ type: "options", game: g }),
           )}

@@ -244,7 +244,9 @@ pub(crate) struct Discovery {
 }
 impl Discovery {
     pub fn init(db:&Connection)->ResultStr<Self>{
-        db.execute_batch("CREATE TABLE IF NOT EXISTS tracking_override(
+        db.execute_batch("CREATE TABLE IF NOT EXISTS extra_games(
+             path TEXT PRIMARY KEY COLLATE NOCASE,title TEXT NOT NULL REFERENCES games(title),exe TEXT NOT NULL);
+           CREATE TABLE IF NOT EXISTS tracking_override(
              title TEXT PRIMARY KEY REFERENCES games(title), exe TEXT NOT NULL, path TEXT);
            CREATE TABLE IF NOT EXISTS discovery_settings(id INTEGER PRIMARY KEY, mode TEXT NOT NULL);
            INSERT OR IGNORE INTO discovery_settings VALUES(1,'auto');
@@ -280,7 +282,9 @@ fn rules(db:&Connection)->ResultStr<Vec<Rule>>{
     let mut stmt=db.prepare_cached("SELECT g.title,coalesce(o.exe,g.exe),
        CASE WHEN o.title IS NULL THEN g.path ELSE o.path END,o.title IS NOT NULL,
        coalesce(p.app,0),coalesce(p.archived,0) FROM games g
-       LEFT JOIN tracking_override o ON o.title=g.title LEFT JOIN preferences p ON p.title=g.title").map_err(err)?;
+       LEFT JOIN tracking_override o ON o.title=g.title LEFT JOIN preferences p ON p.title=g.title
+       UNION ALL SELECT x.title,x.exe,x.path,1,coalesce(p.app,0),coalesce(p.archived,0)
+       FROM extra_games x LEFT JOIN preferences p ON p.title=x.title").map_err(err)?;
     let rows=stmt.query_map([],|r|{
         let exe:String=r.get(1)?;
         Ok(Rule{title:r.get(0)?,exe:basename(&exe).to_string(),path:r.get(2)?,explicit:r.get(3)?,app:r.get(4)?,archived:r.get(5)?})
@@ -612,6 +616,18 @@ mod tests {
         assert_eq!(game.sessions,[(10,14)]);
     }
     #[test]
+    fn two_clients_count_as_one_game(){
+        let mut t=tracker();
+        let path=r"D:\games\Genshin\alternate.exe";
+        t.db.execute("INSERT INTO extra_games VALUES(?,'Genshin Impact','alternate.exe')",[path]).unwrap();
+        for (now,paths) in [(1,vec![path]),(5,vec![path,r"D:\games\GenshinImpact.exe"]),(9,vec![path])]{
+            t.scan(now,&scene(&paths)).unwrap();
+        }
+        let game=snapshot(&t).unwrap().into_iter().find(|g|g.title=="Genshin Impact").unwrap();
+        assert_eq!(game.sessions,[(1,9)]);
+        assert!(available(&t.db,"Other","alternate.exe",Some(path)).is_err());
+    }
+    #[test]
     fn regional_launcher_child_tracks_once(){
         let mut t=tracker();
         t.db.execute("UPDATE games SET exe='HoYoPlay.exe' WHERE title='Genshin Impact'",[]).unwrap();
@@ -655,16 +671,15 @@ pub async fn return_game(state:State<'_,Mutex<Tracker>>,title:String)->ResultStr
     let rule={
         let t=state.lock().map_err(err)?;
         if !t.detected.contains(&title){return Err("This game has stopped.".into())}
-        rules(&t.db)?.into_iter().find(|r|r.title==title && !r.app && !r.archived)
-            .ok_or("No tracked game")?
+        rules(&t.db)?.into_iter().filter(|r|r.title==title && !r.app && !r.archived).collect::<Vec<_>>()
     };
     tauri::async_runtime::spawn_blocking(move||focus_game(rule)).await.map_err(err)?
 }
 #[cfg(not(windows))]
-fn focus_game(_:Rule)->ResultStr<()>{Err("Available on Windows".into())}
+fn focus_game(_:Vec<Rule>)->ResultStr<()>{Err("Available on Windows".into())}
 
 #[cfg(windows)]
-fn focus_game(rule:Rule)->ResultStr<()>{
+fn focus_game(rules:Vec<Rule>)->ResultStr<()>{
     #[link(name="user32")]
     extern "system"{
         fn GetTopWindow(parent:isize)->isize;
@@ -681,7 +696,7 @@ fn focus_game(rule:Rule)->ResultStr<()>{
     for (pid,p) in sys.processes(){
         let mut idx=Index::default();
         idx.insert(&p.name().to_string_lossy(),p.exe().and_then(Path::to_str));
-        if rule.matches(&idx){pids.insert(pid.as_u32());}
+        if rules.iter().any(|rule|rule.matches(&idx)){pids.insert(pid.as_u32());}
     }
     // SAFETY: use Windows-provided HWND values and a writable PID slot. Bound
     // enumeration in case the Z-order changes while we walk the windows.
@@ -699,4 +714,28 @@ fn focus_game(rule:Rule)->ResultStr<()>{
         }
     }
     Err("Windows could not switch to the game. Use Alt+Tab.".into())
+}
+
+#[tauri::command]
+pub fn extra_paths(state:State<Mutex<Tracker>>,title:String,action:String,path:Option<String>)->ResultStr<Vec<String>>{
+    let t=state.lock().map_err(err)?;
+    match action.as_str(){
+        "add"=>{
+            let (exe,location)=library::program(path.as_deref().unwrap_or(""))?;
+            let raw=location.ok_or("Choose a local game executable")?;
+            if skip(&exe.to_ascii_lowercase(),&windows_path(&raw)){return Err("Choose the game client, not its launcher or a helper.".into())}
+            available(&t.db,&title,&exe,Some(&raw))?;
+            let list=rules(&t.db)?;
+            let own=list.iter().filter(|r|r.title==title&&!r.app).collect::<Vec<_>>();
+            if own.is_empty(){return Err("Game not found".into())}
+            if own.iter().any(|r|r.owns(&exe,Some(&raw))){return Err("This file is already tracked.".into())}
+            t.db.execute("INSERT INTO extra_games(path,title,exe) VALUES(?,?,?)",params![raw,title,exe]).map_err(err)?;
+        }
+        "remove"=>{t.db.execute("DELETE FROM extra_games WHERE title=? AND path=?",params![title,path]).map_err(err)?;}
+        "list"=>{}
+        _=>return Err("Invalid action".into())
+    }
+    let mut q=t.db.prepare("SELECT path FROM extra_games WHERE title=? ORDER BY path").map_err(err)?;
+    let rows=q.query_map([title],|row|row.get(0)).map_err(err)?;
+    rows.collect::<Result<Vec<String>,_>>().map_err(err)
 }
