@@ -1,23 +1,51 @@
-name: Windows v1
-on: [push, workflow_dispatch]
+name: Publish GameTime Ultra v3.0
+on:
+  push:
+    branches: [publish-ultimate-3-0-0]
 permissions:
-  contents: read
+  actions: read
+  contents: write
 jobs:
-  desktop:
-    runs-on: windows-latest
+  publish:
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-      - run: cargo test --manifest-path src-tauri/Cargo.toml --locked
-      - run: npm run tauri build
-      - uses: actions/upload-artifact@v4
-        with:
-          name: GameTime-Ultra-Windows
-          path: src-tauri/target/release/bundle/nsis/*.exe
-          if-no-files-found: error
+      - name: Verify and publish approved Windows build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api repos/$GH_REPO/actions/artifacts/17178128583/zip > build.zip
+          echo 'fda98091afcd7aa1543f0362cb61ba931a7bcc759d1678cf3852a6f530c7e84c  build.zip' | sha256sum -c -
+          file=GameTime-Ultra-v3.0-Settings-Setup.exe
+          unzip -p build.zip 'GameTime Ultra_3.0.0_x64-setup.exe' > "$file"
+          echo "eeea9c51a632c48b04812fceb8b48ad0b3cba0e067f25bc324ac909818eae007  $file" > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          cat > notes.md <<'NOTES'
+          ## GameTime Ultra v3.0 Ultimate
+          
+          Download **GameTime-Ultra-v3.0-Settings-Setup.exe** for Windows x64. This installer is unsigned. Back up your playtime database and quit GameTime from the tray before upgrading. The app reuses your existing database.
+          
+          ### Changes since v2.0
+          - **Library** — Cinematic banners, Return to Game, custom shelves and batches of 72 cards for larger collections.
+          - **Game details** — IGDB edition matching, ratings, genres, platforms, developers and screenshot galleries. Open game-specific history, edit tracking files and review death counts. HowLongToBeat opens an external lookup for manual estimates.
+          - **Settings** — Separate searchable SteamGridDB and IGDB tabs. SteamGridDB supports more results, covers, banners, logos and icons. Optional automatic matching sends running game titles to SteamGridDB. Credentials stay in memory until exit.
+          - **Overlay Studio** — Minimal, Neko Midnight, Neko Cloud, Glass and Performance presets, per-game profiles, reorderable widgets, click-through, position locking, automatic visibility and configurable death counter shortcuts.
+          - **Performance** — CPU and RAM readings, optional NVIDIA GPU utilization via NVML and FPS estimates from a separately running single-game PresentMon CSV capture.
+          - **Overview and history** — Daily goals, hourly and daily charts, game and app breakdowns, title filters and streak milestones. Simultaneous tracked intervals count once in the wellbeing total. Background time is included.
+          - **Appearance** — Two Neko themes, more font choices, wallpaper blur, adjustable card corners and saved presets. Some fonts require local installation.
+          - **Tracking** — Improved launcher ancestry and regional executable detection. Protected games may still require a manual tracking override.
+          - **Player hub** — Collection replaces the Passport label. Spending and hourly cost controls are removed. Existing backup data is preserved.
+          
+          [Windows build and tests](https://github.com/neverdid530-oss/GameTime-Ultra/actions/runs/50187327081) · 40 frontend and 26 Rust tests passed.
+          
+          Installer SHA-256
+          ```
+          eeea9c51a632c48b04812fceb8b48ad0b3cba0e067f25bc324ac909818eae007
+          ```
+          NOTES
+          gh release create v3.0.0 "$file" SHA256SUMS.txt --target 60e5791a9352b6684e6c9cc437561c4b4225a72f --title 'GameTime Ultra v3.0 Ultimate' --notes-file notes.md
+          gh release view v3.0.0 --json url,isDraft,isPrerelease,assets,targetCommitish
+          mkdir verify
+          gh release download v3.0.0 --dir verify
+          (cd verify && sha256sum -c ../SHA256SUMS.txt)
