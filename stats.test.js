@@ -507,3 +507,18 @@ test('weekday choices respect local dates',()=>{
  assert.equal(shift('2026-12-31',1),'2027-01-01')
  assert.equal(nextEvent([{...plan,repeat:'Weekdays'}],+new Date('2026-12-19T12:00')).day,'2026-12-21')
 })
+
+import { sessionToday } from "./companion-model.js";
+test("current session excludes previous launches and stops when closed", () => {
+  const now = midnight(date) + 7200;
+  const game = { live: true, active_seconds: 60, sessions: [[now-62, now-2], [now-600, now-120]] };
+  assert.equal(sessionToday(game, now), 62);
+  assert.equal(sessionToday({...game, live:false}, now), 0);
+  assert.equal(sessionToday({...game, active_seconds:0}, now), 0);
+});
+test("current session resets at local midnight during an overnight run", () => {
+  const t = midnight(date);
+  const game = { live:true, active_seconds:600, sessions:[[t-600, t]] };
+  assert.equal(sessionToday(game,t), 0);
+  assert.equal(sessionToday(game,t+4), 4);
+});

@@ -5,6 +5,7 @@ import {
   Download,
   Flame,
   Timer,
+  Clock3,
   Wallet,
   CalendarDays,
   Plus,
@@ -17,6 +18,7 @@ import { formatDate, playtime, hidden } from "./display";
 import {
   period,
   runningGame,
+  sessionToday,
   sen,
   spending,
   intensity,
@@ -47,7 +49,7 @@ function Metrics({ values }) {
     </div>
   );
 }
-function Clock({ game, paused }) {
+function Clock({ game, paused, daily = false }) {
   const [tick, set] = useState(Date.now);
   useEffect(() => {
     if (game.live && !paused) {
@@ -55,10 +57,10 @@ function Clock({ game, paused }) {
       return () => clearInterval(t);
     }
   }, [game.live, paused]);
-  if (!game.live) return playtime(game.elapsed);
+  if (!game.live) return daily ? "—" : playtime(game.elapsed);
   if (paused) return "Paused";
   if (playtime(0, game) === "•••") return "•••";
-  const n =
+  const n = daily ? sessionToday(game, Math.floor(tick / 1000)) :
     game.active_seconds === 0
       ? 0
       : (game.active_seconds ?? 0) +
@@ -92,6 +94,7 @@ function Playing({ games, now, controls, paused, go }) {
     );
   const today = dayOf(now),
     data = summarize([g], 0, today, now);
+  const todayCount = data.log.filter((s) => s.end > midnight(today)).length;
   return (
     <>
       <section className="panel cpHero">
@@ -112,8 +115,8 @@ function Playing({ games, now, controls, paused, go }) {
             <Clock key={g.title} game={g} paused={paused} />
           </div>
           <p>
-            {g.live ? "Current session" : "Lifetime playtime"} ·{" "}
-            {g.sessions.length} sessions
+            {g.live ? "Continuous playtime" : "Lifetime playtime"} ·{" "}
+            {todayCount} {todayCount === 1 ? "session" : "sessions"} today
           </p>
           <div className="line wrap">
             {!g.live && (
@@ -150,8 +153,8 @@ function Playing({ games, now, controls, paused, go }) {
         values={[
           [CalendarDays, "Today", playtime(data.days.get(today)?.seconds || 0)],
           [Timer, "All time", playtime(g.elapsed)],
-          [Flame, "Play streak", data.current + " days"],
-          
+          [Flame, "Play streak", data.current + (data.current === 1 ? " day" : " days")],
+          [Clock3, "Current session", <Clock key={g.title} game={g} paused={paused} daily />],
         ]}
       />
       <section className="panel">

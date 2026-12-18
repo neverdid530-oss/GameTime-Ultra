@@ -1,4 +1,4 @@
-import { dayOf } from "./history-model.js";
+import { dayOf, midnight } from "./history-model.js";
 export function gameAccent(title) {
   const colors = [
     "#ff96c0",
@@ -52,4 +52,13 @@ export function intensity(seconds) {
         : seconds < 10800
           ? 3
           : 4;
+}
+
+// Only the current run contributes, even if the same game was opened earlier today.
+export function sessionToday(game, now) {
+  if (!game.live || game.active_seconds == null) return 0;
+  const recorded = game.active_seconds;
+  const lastSample = recorded > 0 ? game.sessions[0]?.[1] ?? now : now;
+  const elapsed = recorded + Math.min(7, Math.max(0, now - lastSample));
+  return Math.min(elapsed, now - midnight(dayOf(now)));
 }

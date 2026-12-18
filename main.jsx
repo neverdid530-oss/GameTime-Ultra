@@ -314,6 +314,7 @@ function App() {
     apps = visible.filter((g) => g.app);
   const isApp = page === "Apps",
     analytics = ["Insights", "Overview"].includes(page);
+  const companionPage = ["Now Playing", "Heatmap", "Wrapped"].includes(page);
   const activeGame = runningGame(games);
   useAutoArt(activeGame, api, settings.autoArt, bump, toast);
   useEffect(()=>{
@@ -437,26 +438,28 @@ function App() {
       </div>
       <div className="workspace">
         <div className="content">
-          <header key={page}>
-            <h1>
-              {navLabel(page)}
-              {midnight && <NightCharm />}
-            </h1>
-            <div className="spacer" />
-            {(analytics || page === "Games" || isApp) && (
-              <nav>
-                {ranges.map((r, i) => (
-                  <button
-                    key={r}
-                    aria-pressed={settings.range === i}
-                    onClick={() => change("range", i)}
-                  >
-                    {navLabel(r)}
-                  </button>
-                ))}
-              </nav>
-            )}
-          </header>
+          {!companionPage && (
+            <header key={"header-" + page}>
+              <h1>
+                {navLabel(page)}
+                {midnight && <NightCharm />}
+              </h1>
+              <div className="spacer" />
+              {(analytics || page === "Games" || isApp) && (
+                <nav>
+                  {ranges.map((r, i) => (
+                    <button
+                      key={r}
+                      aria-pressed={settings.range === i}
+                      onClick={() => change("range", i)}
+                    >
+                      {navLabel(r)}
+                    </button>
+                  ))}
+                </nav>
+              )}
+            </header>
+          )}
           {paused && (
             <div className="paused">
               <Pause size={14} />
@@ -522,7 +525,7 @@ function App() {
               archived={list.filter((g) => g.archived)}
             />
           )}
-          {["Now Playing", "Heatmap", "Wrapped"].includes(page) && (
+          {companionPage && (
             <Companion
               key={page}
               page={page}
