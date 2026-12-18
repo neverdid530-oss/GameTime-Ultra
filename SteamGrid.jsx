@@ -23,6 +23,7 @@ function SteamGrid({ library, api, initial, controls }) {
 }
 
 function GridSearch({ target, library, select, api, controls }) {
+  const [allSizes,expandSizes]=useState(true);
   const [kind, mode] = useState("cover"),
     [page, next] = useState(0),
     [term, query] = useState(target.title),
@@ -48,11 +49,12 @@ function GridSearch({ target, library, select, api, controls }) {
         title: term.trim(),
         key: api.trim(),
         page: i,
-        kind,
+        kind: kind==="cover" && allSizes ? "allGrids" : kind,
       });
       const previous = more ? result?.[1] || [] : [];
       const merged = [...new Set([...previous, ...urls])];
       if (more && merged.length === previous.length) {
+        next(i);
         notify(urls.length ? "No new images on this page" : "No more images");
       } else {
         display([label, merged]);
@@ -115,6 +117,7 @@ function GridSearch({ target, library, select, api, controls }) {
               <option key={x}>{x}</option>
             ))}
           </select>
+          {kind==="cover"&&<label className="line"><input type="checkbox" checked={allSizes} disabled={busy} onChange={e=>{expandSizes(e.target.checked);next(0);display(null);pick("");notify("")}}/>Search all cover sizes</label>}
           <form onSubmit={search} className="gridQuery">
             <label className="field">
               Search SteamGridDB

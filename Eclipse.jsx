@@ -29,6 +29,7 @@ export function Discover({games}){
  const all=feeds.flatMap(k=>feed[k]||[])
  const candidates=tab==="For you"?[...new Map(all.map(g=>[g.id,g])).values()].filter(g=>!owned.has(g.name.toLowerCase())):feed[tab]||[]
  const items=candidates.filter(g=>genre==="All"||Array.isArray(g.tags)&&g.tags.some(id=>genres[genre].includes(+id))||g.genre?.includes(genre))
+ const featured=items[0]
  const show=async g=>{
   open(g)
   try{const d=await invoke("steam_details",{appId:g.id});open(old=>old?.id===g.id?{...g,...d}:old)}catch{msg("Details unavailable. Open the Steam page for more information.")}
@@ -36,7 +37,8 @@ export function Discover({games}){
  return <section className="flow"><div className="line wrap">{[...feeds,"For you"].map(k=><button key={k} aria-pressed={tab===k} onClick={()=>{pick(k);open(null);filter(k==="For you"&&genres[top]?top:"All")}}>{k}</button>)}<div className="spacer"/><select aria-label="Genre" value={genre} onChange={e=>filter(e.target.value)}>{["All",...Object.keys(genres)].map(g=><option key={g}>{g}</option>)}</select><button onClick={()=>refresh(n=>n+1)}>Refresh</button></div>
  <small>Steam · Malaysia {tab==="For you"?" · Outside your library, filtered locally":""}</small>
  {status&&<p role="status">{status}</p>}
+ {!detail&&featured&&<article className="spotlight" style={{backgroundImage:"linear-gradient(90deg,#09091cf7 10%,#0a0b1c99 46%,transparent),url("+ (featured.header_image||featured.large_capsule_image)+")"}}><small>{tab.toUpperCase()}　 /　STEAM</small><h2>{featured.name}</h2><button className="primary" onClick={()=>show(featured)}>More info</button></article>}
  {detail&&<article className="panel flow"><h2>{detail.name}</h2>{detail.summary}<small>{detail.genres?.map(g=>g.name).join(" · ")}</small><div className="line"><button className="primary" onClick={()=>invoke("reference",{title:detail.name,appId:detail.id}).catch(e=>msg(String(e)))}>Open Steam <ExternalLink size={16}/></button><button onClick={()=>open(null)}>Close</button></div></article>}
  {!items.length&&!status&&<p>No matching games in this feed. Try All or another tab.</p>}
- <div className="steamTiles">{items.map(g=><button key={g.id} onClick={()=>show(g)} aria-pressed={detail?.id===g.id}><img loading="lazy" src={g.header_image||g.large_capsule_image} alt=""/><b>{g.name}</b></button>)}</div></section>
+ <div className="steamTiles">{items.map(g=><button key={g.id} onClick={()=>{show(g);document.querySelector(".workspace")?.scrollTo(0,0)}} aria-pressed={detail?.id===g.id}><img loading="lazy" src={g.header_image||g.large_capsule_image} alt=""/><b>{g.name}</b></button>)}</div></section>
 }

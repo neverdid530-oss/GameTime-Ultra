@@ -141,7 +141,7 @@ pub async fn artwork(title: String, key: String, page: Option<u32>, kind: Option
         .as_u64()
         .ok_or("No matching game. Try another title.")?;
     let endpoint=match kind.as_deref(){Some("banner")=>"heroes",Some("logo")=>"logos",Some("icon")=>"icons",_=>"grids"};
-    let dimensions=if endpoint=="grids" {"dimensions=600x900&"} else {""};
+    let dimensions=if endpoint=="grids" && kind.as_deref()!=Some("allGrids") {"dimensions=600x900&"} else {""};
     let page=page.unwrap_or(0);
     let url=format!("https://www.steamgriddb.com/api/v2/{endpoint}/game/{id}?{dimensions}page={page}&types=static&nsfw=false&humor=false").parse().map_err(err)?;
     let grids = get(&client, url, &key).await?;
@@ -222,7 +222,7 @@ pub async fn steam_details(app_id:u32)->ResultStr<SteamValue>{
         s.contains("player")||s.contains("co-op")||s.contains("pvp")||s.contains("mmo")
     }).collect::<Vec<_>>();
     let platforms=["windows","mac","linux"].into_iter().filter(|p|d["platforms"][*p]==true).map(|p|steam_json!({"name":p})).collect::<Vec<_>>();
-    let shots=d["screenshots"].as_array().into_iter().flatten().filter_map(|v|v["path_full"].as_str()).map(|url|steam_json!({"image_id":url.replace("shared.akamai.","shared.fastly.").replace("shared.cloudflare.","shared.fastly.")})).collect::<Vec<_>>();
+    let shots=d["screenshots"].as_array().into_iter().flatten().filter_map(|v|v["path_full"].as_str()).map(|url|steam_json!({"image_id":url})).collect::<Vec<_>>();
     let mut companies=Vec::new();
     for (key,role) in [("developers","developer"),("publishers","publisher")] {
         for name in d[key].as_array().into_iter().flatten(){

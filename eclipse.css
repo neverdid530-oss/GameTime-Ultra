@@ -47,3 +47,9 @@ main[data-theme=Eclipse][data-photo=false] .welcome{padding-top:100px;background
 main .mini.Eclipse,.studioPanel .hudScene{background:linear-gradient(90deg,#080718bb,transparent),url('/eclipse.webp') center 28%/cover}
 main .studioPanel .hudScene{min-height:190px}
 @container bodyarea (max-width:880px){.welcome{grid-template-columns:1fr;padding:12px}.eStats{grid-template-columns:repeat(2,1fr)}.eStats button{padding:10px}}
+.spotlight{padding:clamp(22px,4vw,64px);background-position:center right;background-size:cover;color:#fff;border:1px solid var(--line);border-radius:var(--curve)}
+.spotlight h2{font-size:2.3em;margin:10px 0 22px;max-width:65%}
+.spotlight small{color:#eee3ff;letter-spacing:.12em}
+.colorList input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+.colorList input[type=color]::-webkit-color-swatch{border:2px solid var(--line);border-radius:50%}
+main .welcome .eStats button:first-child{--tint:var(--accent)}

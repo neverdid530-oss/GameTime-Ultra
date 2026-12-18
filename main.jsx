@@ -1,7 +1,7 @@
 import { ProcessTable, ProcessDialog } from "./Processes";
 import { Hero, Wellbeing } from "./Ultimate.jsx";
 import { useAutoArt } from "./SteamGrid";
-import { Weekly,Recent, Schedule, Upcoming, Reminders, Reminder } from "./Aurora";
+import { Schedule, Upcoming, Reminders, Reminder } from "./Aurora";
 import { ListTree, Radar,CalendarCheck,PanelTop } from "lucide-react";
 import React, { useEffect, useState, useRef, useMemo } from "react";
 import { createRoot } from "react-dom/client";
@@ -445,7 +445,7 @@ function App() {
                 {midnight && <NightCharm />}
               </h1>
               <div className="spacer" />
-              {(analytics) && (
+              {analytics && (
                 <nav>
                   {ranges.map((r, i) => (
                     <button

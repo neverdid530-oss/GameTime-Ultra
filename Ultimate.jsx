@@ -6,7 +6,7 @@ import { Art } from "./library";
 import { last } from "./stats";
 import "./ultimate.css";
 
-const image = id => /^https:\/\/shared\.fastly\.steamstatic\.com\//.test(id) ? id : "";
+const image = id => /^https:\/\/(shared|cdn)\.(fastly|akamai|cloudflare)\.steamstatic\.com\//.test(id) ? id : "";
 const art = (g) =>
   g.banner || image(g.info?.screenshots?.[0]?.image_id) || g.cover;
 export function Hero({ games, controls }) {
