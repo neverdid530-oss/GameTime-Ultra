@@ -1,4 +1,4 @@
-# GameTime Ultra • v3.1.0 Aurora
+# GameTime Ultra • v3.2.0 Eclipse
 
 Windows x64 playtime tracker built with React, Tauri 2, Rust and bundled SQLite.
 
@@ -6,16 +6,22 @@ Windows x64 playtime tracker built with React, Tauri 2, Rust and bundled SQLite.
 
 Close GameTime, back up `%APPDATA%\app.gametime.ultra\playtime.sqlite3` and run the x64 setup EXE. The unsigned installer targets Windows 10/11 with WebView2. Version 3.0 reuses the existing database, preferences and artwork. Leave GameTime open or minimized while playing. Closing stops tracking unless Close to system tray is enabled. Use the tray menu to quit before installing.
 
-## Aurora
+## Eclipse
+- Choose Appearance → Eclipse for the new look. Upgrades keep your existing theme and tracking database.
+- Overview shows your level and milestones. Pick a color beside any activity in Digital wellbeing. Simultaneous time is divided equally.
+- Discover requests the Malaysian Steam storefront. For you filters on this device. Metadata searches send the typed title to Steam and selected details use the numeric app ID. Wikipedia opens in your browser.
+- Processes contains local detection, pending games and tracked applications. Wrapped includes cover cards and exports letter icons in the PNG.
+- Use Toggle overlay in the sidebar. Configure widgets and hotkeys under Overlay.
+
 - Schedule is a manual planner in PC local time. Choose an activity, start and end. Earlier end times mean the next day. Monthly events skip missing dates. Drag to move one occurrence, or edit to change a series. Notifications use a GameTime popup while the app is running. The PC must be awake.
-- Overview and Mini Mode show the next activity. Add Schedule to any Overlay Studio profile. Insights compares the past seven calendar days with the previous seven.
+- Overview shows the next activity. Add Schedule to any Overlay Studio profile.
 - Use Games → More info → Files to add alternate client executables. Keep the launcher as the launch file. Multiple matching processes share one session.
-- Use Appearance for transition speed and motion styles, Player hub → Desktop for pet accessories, and Mini Mode in the sidebar for a floating panel.
+- Use Appearance for transition speed and motion styles, Player hub → Desktop for pet accessories, and Toggle overlay in the sidebar for a floating panel.
 
 ## v3.0 features
 
-- Open Games → More info to match an IGDB edition, see its gallery, set a custom shelf, or choose a cover. Save changes before leaving. HowLongToBeat opens an external search. Enter the estimated hours manually.
-- Settings accepts a SteamGridDB key and an optional Twitch client ID and app access token for IGDB. Keys stay in memory. Automatic artwork lookup is opt-in and sends running game titles. Metadata and artwork links persist locally. Image downloads use the WebView cache.
+- Open Games → More info to match a Steam edition, see its gallery, set a custom shelf, or choose a cover. Save changes before leaving. HowLongToBeat opens an external search. Enter the estimated hours manually.
+- Settings accepts a SteamGridDB key. Keys stay in memory. Automatic artwork lookup is opt-in and sends running game titles. Metadata and artwork links persist locally. Image downloads use the WebView cache.
 - In Overview, Digital wellbeing merges simultaneous intervals. Running time includes background processes. Daily goals are reminders on this screen only.
 - Overlay includes Minimal, Neko Midnight, Neko Cloud, Glass and Performance. Select a profile, change widgets and click Save profile. Enable click-through after positioning. The Windows overlay is intended for windowed or borderless games.
 - Performance uses system CPU and RAM, plus optional NVML on NVIDIA adapter zero. For FPS, run an external PresentMon capture limited to one game and swap chain. Link the local CSV while it is being written. FPS is estimated from up to 90 frame times. No driver, game hook or PresentMon binary is installed. Disconnect after playing. Missing readings display a dash.
@@ -39,7 +45,7 @@ Close GameTime, back up `%APPDATA%\app.gametime.ultra\playtime.sqlite3` and run 
 
 ## New in v1.8
 
-- **Discovered** looks for a new game when the same executable is in front for two scans, about 4–8 seconds. Automatic mode adds strong matches and puts other likely games in **For review**. Select **Ask first** to review every new title or **Off** to track only your existing library. Edit a suggested name before adding it. Pending playtime is stored separately until you approve it. Ignoring discards pending time, and **Ignored → Allow again** enables future detection.
+- **Processes** looks for a new game when the same executable is in front for two scans, about 4–8 seconds. Automatic mode adds strong matches and puts other likely games in **For review**. Select **Ask first** to review every new title or **Off** to track only your existing library. Edit a suggested name before adding it. Pending playtime is stored separately until you approve it. Ignoring discards pending time, and **Ignored → Allow again** enables future detection.
 - **Launcher tracking** keeps the Play button separate from the session timer. Launch your game as usual. If a title in Games is missing time, open **Games → ••• → Set tracking process** and choose its running game executable. Click **Save timer**. Play keeps opening the original launcher and your existing sessions and deaths stay with the game. **Reset tracking process** restores the default rule. If Windows hides a path, enter the filename alone. A name-only rule may also count other programs with that filename.
 - **History** shows records for the selected period, including streaks, the busiest day and the longest session. Drag over the timeline or use **Pick dates**. Open **Sessions**, **Insights** or **Games** to see the details. Click a chart legend entry to highlight a game. A session crossing midnight contributes time to both days and counts once in a range covering both.
 - **Appearance → Text size** includes a slider from 85% through 150% in 5% increments. Use the arrow keys on the slider to fine-tune it. Text, menu and content scales are saved independently.
@@ -76,16 +82,16 @@ Choose **Appearance → Theme → Midnight Kawaii** for a violet sky, a sleeping
 1. Open **Games**. Starter entries can track matching processes without a linked path. Use **Play** on an unlinked title to choose its trusted local executable, then press **Play** again to launch it. When a store requires its launcher, start the game normally and let GameTime detect the running process.
 2. Use **Add game** or drop a local .exe into the window. You can also type just a filename for tracking without launching. Use the executable of the running game. Prefer full paths for names shared by more than one game. Use the ••• menu to change an existing link.
 3. Star a favorite, search with Ctrl+K, toggle grid/list view or sort the library. The date pills use local calendar days. Library totals reflect the selected time range across the whole category. Not played and last played use lifetime history.
-4. Use **Apps** to track non-game software separately. Move an item between categories or archive it via •••. Archive hides the item and stops tracking without deleting records. Restore from Settings → Archive.
+4. Use **Processes** to track non-game software separately. Move an item between categories or archive it via •••. Archive hides the item and stops tracking without deleting records. Restore from Settings → Archive.
 5. **Pause tracking** stops adding time for games and apps. Processes are still detected. Resuming starts new sessions. Pausing ends on exit.
-6. **Overview** and **Insights** summarize games. **History** shows games by default. Select **Include apps** to see both. Sessions spanning date boundaries are clipped to the selected period. Weekday bars use local time.
+6. **Overview** summarizes games. **History** shows games by default. Select **Include apps** to see both. Sessions spanning date boundaries are clipped to the selected period. Weekday bars use local time.
 7. Choose **Appearance** to adjust poster size, accent, wallpaper and dimming. Click a poster to change it. Local JPG, PNG and WebP images work offline. **Settings** lets you pick the startup page.
 
 ## Detection and privacy
 
 The six starter entries are detection rules, not an inventory of installed games. Five match executable names. Wuthering Waves matches Client-Win64-Shipping.exe in a path containing Wuthering Waves (spaces optional). Rebind if the executable or install folder differs. Full paths require a path match. Filename-only rules match by name. Windows may restrict paths for protected processes. No game injection or memory inspection.
 
-The fallback process scan runs every four seconds. For discovery it inspects the foreground executable's local path, launcher parent and common game markers, including store folders, Unreal shipping filenames, Unity data and Godot packages. Recognized launchers and common helpers are excluded from new suggestions. Detection is heuristic. Store folders can contain tools, and some unusual or protected games provide too few clues. Check **Discovered** and move or archive unwanted entries. Use **Processes** for a missed game.
+The fallback process scan runs every four seconds. For discovery it inspects the foreground executable's local path, launcher parent and common game markers, including store folders, Unreal shipping filenames, Unity data and Godot packages. Recognized launchers and common helpers are excluded from new suggestions. Detection is heuristic. Store folders can contain tools, and some unusual or protected games provide too few clues. Check **Processes** and move or archive unwanted entries. Use **Processes** for a missed game.
 
 Discovery keeps local paths, proposed titles, detection states and pending intervals in SQLite. Pausing ends active sessions and pending intervals. Once a game is recognized, it no longer needs to stay in front. It counts background and idle time while the process runs. Concurrent games contribute separately. Very short sessions may be missed. Sessions end at the last positive sample. Gaps exceeding 15 seconds split sessions to avoid counting sleep. A crash preserves the last checkpoint. Back up %APPDATA%/app.gametime.ultra/playtime.sqlite3 while closed before upgrades. The database includes custom paths. Keep it private.
 

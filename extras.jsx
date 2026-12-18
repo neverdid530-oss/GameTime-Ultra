@@ -301,7 +301,7 @@ export function Details({ game, close, controls }) {
           {...{
             game,
             controls,
-            credentials: controls.credentials,
+
             info,
             setInfo,
             tab,

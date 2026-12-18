@@ -104,7 +104,7 @@ const groups = [
   ],
   ["Shortcuts", Keyboard, "hotkeys keyboard counter overlay search"],
   ["SteamGridDB", Image, "artwork covers banner icon logo api key"],
-  ["IGDB", Database, "metadata screenshots twitch client id access token"],
+
   ["Archive", Archive, "library restore hidden games"],
   ["About", Info, "version data storage database backup"],
 ];
@@ -225,7 +225,7 @@ export function Preferences({
                       "Personalize colors, typography and interface size.",
                     Shortcuts: "Quick access and the global death counter.",
                     SteamGridDB: "Manage artwork and automatic downloads.",
-                    IGDB: "Connect IGDB for game details and screenshots.",
+
                     Archive: "Restore titles with their playtime intact.",
                     About: "Version and local data.",
                   }[name]
@@ -233,10 +233,10 @@ export function Preferences({
               </small>
             </div>
           </div>
-          {(name === "SteamGridDB" || name === "IGDB") && (
+          {(name === "SteamGridDB") && (
             <Integration service={name} {...integrations} settings={s} change={change} controls={controls} />
           )}
-          <div className="panel settingList" hidden={name === "SteamGridDB" || name === "IGDB"}>
+          <div className="panel settingList" hidden={name === "SteamGridDB"}>
             {name === "General" && (
               <>
                 <Startup />
@@ -334,7 +334,7 @@ export function Preferences({
                     {[
                       ["Dark", Moon],
                       ["Light", Sun],
-                      ["Dusk", Stars],
+                      ["Dusk", Stars], ["Eclipse", Stars],
                       [MIDNIGHT, Heart],
                       ["Neko Midnight", Heart],
                       ["Neko Cloud", Sun],
@@ -694,7 +694,7 @@ export function Preferences({
                   name="GameTime Ultra"
                   desc="Windows desktop · Tauri, React and SQLite"
                 >
-                  <b>v3.1.0</b>
+                  <b>v3.2.0</b>
                 </Row>
                 <Row
                   name="Database backup"

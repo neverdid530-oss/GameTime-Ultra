@@ -127,6 +127,8 @@ fn inspect(raw: &str, launched:bool) -> Option<Candidate> {
     if title.is_empty() || title.len()>320 {return None}
     let (reason, strong) = if matches!(lower.as_str(),"yuanshen.exe"|"genshinimpact.exe"|"starrail.exe"|"zenlesszonezero.exe") && (vendor.is_some() || launched) {
         ("Launcher game executable".to_string(),true)
+    } else if lower=="client-win64-shipping.exe" && key.replace(' ', "").contains("wutheringwaves") {
+        ("Wuthering Waves client".into(),true)
     } else if let Some(tag) = store {
         let confident = (tag!="Games folder" && folder.is_some()) || engine.is_some() ||
             folder.is_some_and(|f| folded(f)==folded(base) && !generic);
@@ -311,10 +313,11 @@ impl Rule {
         } else {Some(self.exe.to_ascii_lowercase())}
     }
     fn matches(&self,index:&Index)->bool{
-        let Some(exe)=self.effective_name() else {return false};
+        // Most rules point to a concrete executable. Skip title resolution and allocation.
         if self.explicit || self.app || !is_launcher(&self.exe) {
             if let Some(p)=&self.path {return index.paths.contains(&windows_path(p))}
         }
+        let Some(exe)=self.effective_name() else {return false};
         if !self.explicit && !self.app && exe=="client-win64-shipping.exe" && title_alias(&self.title)==Some("client-win64-shipping.exe") {
             return index.wuwa;
         }

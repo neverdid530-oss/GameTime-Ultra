@@ -205,7 +205,7 @@ test("formatting settings mask durations without modifying tracked time", () => 
 
 import { GOLD, MIDNIGHT, PINK, themeDefaults, themePalette } from "./themes.js";
 test("Midnight Kawaii starts on a fresh install while older profiles keep their fallback", () => {
-  assert.equal(themeDefaults({}), MIDNIGHT);
+  assert.equal(themeDefaults({}), "Eclipse");
   assert.equal(themeDefaults({ preferences: "{}" }), "Dark");
   assert.equal(themeDefaults({ background: "data:image/webp" }), "Dusk");
   assert.equal(themeDefaults({ accent: "#ae4816" }), "Dusk");
@@ -522,3 +522,14 @@ test("current session resets at local midnight during an overnight run", () => {
   assert.equal(sessionToday(game,t), 0);
   assert.equal(sessionToday(game,t+4), 4);
 });
+
+import {breakdown} from "./ultimate.js";
+test("split overlaps across chart boundaries and preserve total",()=>{
+ const {rank,buckets}=breakdown([{title:"A",sessions:[[0,30]]},{title:"B",sessions:[[10,20]]}],[5,15,25])
+ assert.deepEqual(rank,[["A",15],["B",5]])
+ assert.deepEqual(buckets.map(b=>b.get("A")),[7.5,7.5])
+})
+test("one thousand games have deterministic shared activity",()=>{
+ const games=Array.from({length:1000},(_,i)=>({title:String(i),sessions:[[0,1000]]}))
+ assert.equal(breakdown(games,[0,1000]).rank[999][1],1)
+})

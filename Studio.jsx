@@ -148,7 +148,7 @@ export function Studio({ overlay, hud, games = [], ...data }) {
     }
   }
   return (
-    <section className="panel flow">
+    <section className="panel flow studioPanel">
       <div className="line wrap">
         <h2>Overlay Studio</h2>
         <div className="spacer" />

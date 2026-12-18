@@ -200,8 +200,7 @@ export function Integration({
   service, library, initial, controls,
   api,
   setApi,
-  credentials,
-  setCredentials,
+
   settings,
   change,
 }) {
@@ -257,30 +256,7 @@ export function Integration({
       <SteamGrid {...{ library, api, initial, controls }} />
     </div>
   );
-  return (
-      <section className="panel flow">
-        <h3>IGDB credentials</h3>
-        <p>
-          Use a Twitch client ID and matching app access token. Credentials stay
-          in memory until exit.
-        </p>
-        <div className="line wrap">
-          {["client", "token"].map((k) => (
-            <input
-              key={k}
-              autoComplete="off"
-              type="password"
-              aria-label={k === "client" ? "Client ID" : "App access token"}
-              placeholder={k === "client" ? "Client ID" : "App access token"}
-              value={credentials[k]}
-              onChange={(e) =>
-                setCredentials({ ...credentials, [k]: e.target.value })
-              }
-            />
-          ))}
-        </div>
-      </section>
-  );
+  return null;
 }
 
 // Only send a running title when the user opts in. Never overwrite a manual choice.

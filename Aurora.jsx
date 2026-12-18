@@ -127,35 +127,6 @@ export function Schedule({games,controls}){
  <button className="primary">Save activity</button></div></form></aside>}
  </div>
 }
-export function Mini(){
- const [games,set]=useState([]),[status,msg]=useState(''),[seen,stamp]=useState(Date.now)
- const now=useClock()
- setDisplay(JSON.parse(localStorage.preferences||'{}'))
- useEffect(()=>{
-  let disposed=false,loading=false
-  async function refresh(){
-   if(document.hidden||loading)return
-   loading=true
-   try{
-    const data=await invoke('dashboard')
-    if(!disposed){set((data.games||data).filter(g=>!g.app&&!g.archived).sort((a,b)=>Number(b.live)-Number(a.live)||(b.sessions[0]?.[1]||0)-(a.sessions[0]?.[1]||0)));stamp(Date.now())}
-   }catch(e){msg(String(e))}finally{loading=false}
-  }
-  refresh()
-  const id=setInterval(refresh,5000)
-  document.addEventListener('visibilitychange',refresh)
-  return ()=>{disposed=true;clearInterval(id);document.removeEventListener('visibilitychange',refresh)}
- },[])
- const e=nextEvent(read(),now),game=games.find(g=>g.live)||games.find(g=>g.title===e?.game)||games[0]
- const played=hidden()?'•••':hours(activity(games,new Date(dateKey()+'T00:00')/1000,now/1000))
- const timer=game?.active_seconds
- return <section className="aurMini"><div className="aurLine"><strong style={{flex:1,cursor:'move'}} onMouseDown={ev=>{if(!ev.button)desktop('moveMini')}}>✦　GAMETIME　/　MINI</strong><button onClick={()=>desktop('open')} aria-label="Open GameTime"><ArrowUpRight size={16}/></button><button aria-label="Hide Mini Mode" onClick={()=>desktop('mini',false)}><X size={16}/></button></div>
- {game&&<div className="aurLine"><Art game={{...game,cover:JSON.parse(localStorage.getItem('game:'+game.title)||'{}').cover}}/><div className="aurDesc"><b>{game.title}</b><small>{game.live?'Playing':'Ready'} · Today {played}</small>{timer!=null&&!hidden()&&<strong>{remaining(timer*1000+Math.min(5000,Math.max(0,now-seen)))}</strong>}</div></div>}
- {game&&<div className="aurLine"><button onClick={()=>invoke(game.live?'return_game':'launch',{title:game.title}).then(()=>msg('')).catch(e=>msg(String(e)))}>{game.live?'Return to game':'Play'}</button><span><Skull size={14}/> {game.deaths||0}</span>
- {game.live&&games.filter(g=>g.live).length===1&&<button onClick={()=>invoke('counter',{delta:0,pin:null}).then(([target])=>{if(target!==game.title)throw Error('Check overlay pin');return invoke('counter',{delta:1,pin:null})}).then(()=>msg('Death added')).catch(e=>msg(String(e)))}>+ Death</button>}</div>}
- <small>{status|| (e?e.title+' · '+label(e.day)+' '+e.start:'No upcoming activities')}</small></section>
-}
-
 export function Weekly({games,now}){
  if(hidden())return null
  const start=new Date(shift(dateKey(),-6)+'T00:00')/1000

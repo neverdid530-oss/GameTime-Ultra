@@ -291,7 +291,10 @@ function Wrapped({ data, label, controls }) {
     rows.forEach(({ game, time }, i) => {
       const y = 350 + i * 82;
       write("0" + (i + 1), 65, y, 30, "#fea0d3");
-      write(game.title, 135, y, 33, "#fff", 660);
+      c.fillStyle = ["#ba85fa","#5ccafa","#fa92c8","#f7be63","#46c998"][i]
+      c.beginPath();c.arc(157,y-11,23,0,2*Math.PI);c.fill()
+      write(game.title.slice(0,1),146,y-2,24,"#170e29",23)
+      write(game.title, 200, y, 33, "#fff", 650);
       write(playtime(time), 913, y, 30, "#fff", 210);
       c.fillStyle = "#ffffff22";
       c.fillRect(136, y + 18, 740, 8);
@@ -363,6 +366,7 @@ function Wrapped({ data, label, controls }) {
           </div>
         </div>
       )}
+      <div className="ranked">{rows.map(({game,time},i)=><article key={game.title}><Art game={game}/><small>#{i+1}</small><b>{game.title}</b><span>{playtime(time)}</span></article>)}</div>
       <canvas
         style={{ display: rows[slide] ? "none" : "block" }}
         ref={canvas}

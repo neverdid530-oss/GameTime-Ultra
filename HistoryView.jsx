@@ -234,7 +234,7 @@ function Bars({ data, start, end }) {
 
 export function HistoryView({ library, now, initial = "" }) {
   const [title, setTitle] = useState(initial);
-  const [tab, pick] = useState("Insights"),
+  const [tab, pick] = useState("Trends"),
     [range, choose] = useState("All time"),
     [apps, include] = useState(false);
   const today = dayOf(now);
@@ -264,7 +264,7 @@ export function HistoryView({ library, now, initial = "" }) {
     : null;
   const tabs = [
     ["Sessions", List, log.length],
-    ["Insights", ChartNoAxesColumn],
+    ["Trends", ChartNoAxesColumn],
     ["Games", Gamepad2, rank.length],
   ];
   function setDatesRange(pair) {
@@ -495,7 +495,7 @@ export function HistoryView({ library, now, initial = "" }) {
         </div>
       ) : tab === "Sessions" ? (
         <Timeline games={games} from={data.from} to={data.to} />
-      ) : tab === "Insights" ? (
+      ) : tab === "Trends" ? (
         <Bars
           key={start + "-" + end + "-" + apps}
           data={data}

@@ -215,6 +215,8 @@ export function Summary({ games, app = false }) {
     </div>
   );
 }
+import {ranges as periods} from "./stats";
+import {navLabel as periodLabel} from "./display";
 export function Library({ games, app, controls, settings, change }) {
   const [query, search] = useState(""),
     [filter, choose] = useState("All");
@@ -271,6 +273,7 @@ export function Library({ games, app, controls, settings, change }) {
             />
             {!query && <kbd>Ctrl K</kbd>}
           </label>
+          <nav className="periods" aria-label="Time range">{periods.map((r,i)=><button key={r} aria-pressed={settings.range===i} onClick={()=>change("range",i)}>{periodLabel(r)}</button>)}</nav>
           <div className="spacer" />
           {!app && (
             <button
@@ -458,7 +461,7 @@ export function Options({ game: g, controls }) {
         </button>
         <button onClick={() => pref(g, "app", !g.app)}>
           <ArrowRightLeft />
-          Move to {g.app ? "Games" : "Apps"}
+          {g.app ? "Move to Games" : "Track as application"}
         </button>
         <button onClick={() => pref(g, "archived", true)}>
           <Archive />

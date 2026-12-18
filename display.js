@@ -61,7 +61,7 @@ const ms = {
   Games: "Permainan",
   Apps: "Aplikasi",
   Processes: "Proses",
-  Discovered: "Ditemui",
+  Discover: "Teroka",
   History: "Sejarah",
   Insights: "Analisis",
   Achievements: "Pencapaian",

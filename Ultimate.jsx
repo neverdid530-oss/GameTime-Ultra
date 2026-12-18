@@ -1,13 +1,12 @@
 import React, { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { activity, hours, fonts } from "./ultimate.js";
+import { breakdown, activity, hours, fonts } from "./ultimate.js";
 import { hidden } from "./display";
 import { Art } from "./library";
 import { last } from "./stats";
 import "./ultimate.css";
 
-const image = (id) =>
-  id ? "https://images.igdb.com/igdb/image/upload/t_1080p/" + id + ".jpg" : "";
+const image = id => /^https:\/\/shared\.fastly\.steamstatic\.com\//.test(id) ? id : "";
 const art = (g) =>
   g.banner || image(g.info?.screenshots?.[0]?.image_id) || g.cover;
 export function Hero({ games, controls }) {
@@ -86,6 +85,7 @@ export function Wellbeing({ games, now }) {
   const [days, set] = useState(1),
     [filter, choose] = useState("All");
   const [goal, limit] = useState(Number(localStorage.goalMinutes) || 0);
+  const [colors,paint]=useState(()=>JSON.parse(localStorage.chartColors||"{}"))
   if (hidden()) return null;
   const date = new Date(now * 1000);
   function start(offset, h = 0) {
@@ -103,11 +103,14 @@ export function Wellbeing({ games, now }) {
   );
   const total = activity(list, start(1 - days), now),
     before = activity(list, start(1 - 2 * days), start(1 - days));
-  const bars = Array.from({ length: days === 1 ? 24 : days }, (_, i) =>
-    days === 1
-      ? activity(list, start(0, i), start(0, i + 1))
-      : activity(list, start(i - days + 1), start(i - days + 2)),
-  );
+  const edges=Array.from({length:days===1?25:days+1},(_,i)=>Math.min(now,days===1?start(0,i):start(i-days+1)))
+  const {buckets,rank}=breakdown(list,edges)
+  const bars=buckets.map(b=>[...b.values()].reduce((a,b)=>a+b,0))
+  const palette=["#b693ff","#46d3ef","#ff79b8","#ffba62","#54dfaf","#7195ff"]
+  const defaults=new Map(games.map(g=>g.title).sort().map((t,i)=>[t,palette[i%palette.length]]))
+  const color=title=>Object.hasOwn(colors,title)?colors[title]:defaults.get(title)
+  let at=0
+  const gradient=rows=>rows.map(([title,n])=>color(title)+" "+at+"% "+(at+=100*n/total)+"%").join(",")
   const max = Math.max(...bars, 1);
   return (
     <section className="panel flow">
@@ -133,7 +136,7 @@ export function Wellbeing({ games, now }) {
         <div
           className="dial"
           style={{
-            "--fillTime": (total / (now - start(1 - days) || 1)) * 360 + "deg",
+            background:total?"conic-gradient("+gradient(rank)+")":"var(--line)",
           }}
         >
           <b>{hours(total)}</b>
@@ -156,8 +159,8 @@ export function Wellbeing({ games, now }) {
                   " · " +
                   hours(n)
                 }
-                style={{ height: (n / max) * 100 + "%" }}
-              />
+                style={{ height: (n / max) * 100 + "%",display:"flex",flexDirection:"column-reverse",overflow:"hidden",background:"var(--line)" }}
+              >{[...buckets[i]].map(([t,v])=><span key={t} title={t+" · "+hours(v)} style={{background:color(t),height:100*v/n+"%"}}/>)}</i>
             ))}
           </div>
           <small>
@@ -167,18 +170,14 @@ export function Wellbeing({ games, now }) {
           </small>
         </div>
       </div>
-      {list
-        .map((g) => [g.title, activity([g], start(1 - days), now)])
-        .filter((x) => x[1])
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 5)
-        .map(([title, n]) => (
+      <div className="colorList">{rank.map(([title,n])=>(
           <div className="line" key={title}>
+            <input type="color" aria-label={"Color for "+title} value={color(title)} onChange={e=>{const next={...colors,[title]:e.target.value};paint(next);localStorage.chartColors=JSON.stringify(next)}}/>
             {title}
             <div className="spacer" />
             {hours(n)}
           </div>
-        ))}
+        ))}</div>
       {days === 1 && (
         <div className="line wrap">
           <label>
@@ -208,13 +207,12 @@ export function Wellbeing({ games, now }) {
         </div>
       )}
       <small>
-        Tracked running time includes background use. Overlaps count once in the
-        total.
+        Tracked running time includes background use. Shared time is split evenly. Select a color to change it.
       </small>
     </section>
   );
 }
-export function About({ game: g, controls, credentials, info, setInfo, tab }) {
+export function About({ game: g, controls, info, setInfo, tab }) {
   const [extra,paths]=useState([])
   const [problem,warn]=useState("")
   async function manage(action,path=null){
@@ -230,11 +228,9 @@ export function About({ game: g, controls, credentials, info, setInfo, tab }) {
     [zoom, view] = useState(""),
     [term, query] = useState(g.title);
   async function search() {
-    if (!credentials.client || !credentials.token)
-      return msg("Enter IGDB credentials in Settings first.");
     msg("Searching…");
     try {
-      const rows = await invoke("metadata", { title: term, ...credentials });
+      const rows = await invoke("metadata", { title: term });
       set(rows);
       msg(
         rows.length
@@ -245,7 +241,7 @@ export function About({ game: g, controls, credentials, info, setInfo, tab }) {
       msg(String(e));
     }
   }
-  const shots = info?.screenshots || [];
+  const shots = (info?.screenshots || []).filter(s=>image(s.image_id));
   const action = (label, fn) => (
     <button type="button" onClick={fn}>
       {label}
@@ -261,18 +257,13 @@ export function About({ game: g, controls, credentials, info, setInfo, tab }) {
         <>
           <div className="line wrap">
             <input
-              aria-label="IGDB game"
+              aria-label="Steam game"
               value={term}
               onChange={(e) => query(e.target.value)}
             />
-            {action("Search IGDB", search)}
-            {action("Open IGDB", () =>
-              invoke("reference", { title: g.title, igdb: true }).catch((e) =>
-                msg(String(e)),
-              ),
-            )}
+            {action("Search Steam", search)}
             {action("Wikipedia", () =>
-              invoke("reference", { title: g.title, igdb: false }).catch((e) =>
+              invoke("reference", { title: g.title, appId: null }).catch((e) =>
                 msg(String(e)),
               ),
             )}
@@ -281,10 +272,10 @@ export function About({ game: g, controls, credentials, info, setInfo, tab }) {
           <div className="line wrap">
             {results.map((r) => (
               <React.Fragment key={r.id}>
-                {action(r.name + " · " + date(r.first_release_date), () => {
-                  setInfo(r);
+                {action(r.name + " · " + "Steam #" + r.id, () => {
+                  invoke("steam_details",{appId:r.id}).then(data=>{setInfo(data);msg("Save changes to keep this match.")}).catch(e=>msg(String(e)));
                   set([]);
-                  msg("Save changes to keep this match.");
+                  msg("Loading details…");
                 })}
               </React.Fragment>
             ))}
@@ -292,8 +283,7 @@ export function About({ game: g, controls, credentials, info, setInfo, tab }) {
           {info && (
             <div className="panel flow">
               <b>
-                IGDB　{Math.round(info.rating) || "—"} / 100　 ·　 Released{" "}
-                {date(info.first_release_date)}
+                Released {info.release || date(info.first_release_date)}
               </b>
               <p>{info.summary}</p>
               {Object.entries({

@@ -145,10 +145,9 @@ pub async fn artwork(title: String, key: String, page: Option<u32>, kind: Option
     let page=page.unwrap_or(0);
     let url=format!("https://www.steamgriddb.com/api/v2/{endpoint}/game/{id}?{dimensions}page={page}&types=static&nsfw=false&humor=false").parse().map_err(err)?;
     let grids = get(&client, url, &key).await?;
-    let artwork_data = grids["data"]
+    let urls: Vec<_> = grids["data"]
         .as_array()
-        .ok_or("Invalid artwork response")?;
-    let urls: Vec<_> = artwork_data
+        .ok_or("No grids")?
         .iter()
         .filter_map(|g| g["url"].as_str())
         .filter(|s| {
@@ -158,6 +157,9 @@ pub async fn artwork(title: String, key: String, page: Option<u32>, kind: Option
         .take(100)
         .map(String::from)
         .collect();
+    if urls.is_empty() {
+        return Err("No more artwork found".into());
+    }
     Ok((game["name"].as_str().unwrap_or(&title).to_owned(), urls))
 }
 #[tauri::command]
@@ -181,24 +183,53 @@ pub fn usage()->ResultStr<(f32,u64,Option<u32>,Option<f64>)>{
 }
 
 #[tauri::command]
-pub fn reference(title:String, igdb:bool)->ResultStr<()> {
-    let mut url=reqwest::Url::parse("https://en.wikipedia.org/wiki/Special:Search").unwrap();
-    if igdb {
-        url=reqwest::Url::parse("https://www.igdb.com/search").map_err(err)?;
-        url.query_pairs_mut().append_pair("q",&title);
-    }else{url.query_pairs_mut().append_pair("search",&title);}
-    std::process::Command::new("explorer.exe").arg(url.as_str()).spawn().map_err(err)?;
+pub fn reference(title:String, app_id:Option<u32>)->ResultStr<()> {
+    let url=if let Some(id)=app_id {format!("https://store.steampowered.com/app/{id}/")} else {
+        let mut url=reqwest::Url::parse("https://en.wikipedia.org/wiki/Special:Search").map_err(err)?;
+        url.query_pairs_mut().append_pair("search",&title);
+        url.to_string()
+    };
+    std::process::Command::new("explorer.exe").arg(url).spawn().map_err(err)?;
     Ok(())
 }
 
+use serde_json::{Value as SteamValue,json as steam_json};
+async fn steam(path:&str,params:&[(&str,&str)])->ResultStr<SteamValue>{
+    reqwest::Client::builder().timeout(Duration::from_secs(15)).redirect(reqwest::redirect::Policy::none()).build().map_err(err)?
+    .get(format!("https://store.steampowered.com/api/{path}")).query(params)
+    .send().await.map_err(err)?.error_for_status().map_err(err)?.json().await.map_err(err)
+}
 #[tauri::command]
-pub async fn metadata(title:String,client:String,token:String)->ResultStr<serde_json::Value>{
-    let term=title.chars().filter(|c|c.is_alphanumeric()||c.is_whitespace()).take(150).collect::<String>();
-    if term.trim().is_empty(){return Err("Enter a game name".into())}
-    let http=reqwest::Client::builder().timeout(Duration::from_secs(15)).redirect(reqwest::redirect::Policy::none()).build().map_err(err)?;
-    let body=format!(r#"search "{term}"; fields name,summary,rating,first_release_date,genres.name,platforms.name,game_modes.name,screenshots.image_id,involved_companies.company.name,involved_companies.developer,involved_companies.publisher; limit 8;"#);
-    http.post("https://api.igdb.com/v4/games").header("Client-ID",client.trim()).bearer_auth(token.trim())
-        .body(body).send().await.map_err(err)?.error_for_status().map_err(err)?.json().await.map_err(err)
+pub async fn metadata(title:String)->ResultStr<SteamValue>{
+    if title.trim().is_empty(){return Err("Enter a title".into())}
+    let data=steam("storesearch/",&[("term",title.trim()),("l","english"),("cc","MY")]).await?;
+    Ok(data["items"].as_array().map(|v|steam_json!(v)).unwrap_or_else(||steam_json!([])))
+}
+#[tauri::command]
+pub async fn discover_feed()->ResultStr<SteamValue>{
+    let data=steam("featuredcategories/",&[("l","english"),("cc","MY")]).await?;
+    Ok(steam_json!({"Trending":data["top_sellers"]["items"],"Upcoming":data["coming_soon"]["items"],"New releases":data["new_releases"]["items"]}))
+}
+#[tauri::command]
+pub async fn steam_details(app_id:u32)->ResultStr<SteamValue>{
+    let id=app_id.to_string();
+    let data=steam("appdetails",&[("appids",&id),("l","english")]).await?;
+    let d=&data[&id[..]]["data"];
+    if !d.is_object(){return Err("Steam details unavailable".into())}
+    let names=|field:&str|d[field].as_array().into_iter().flatten().filter_map(|v|v["description"].as_str()).map(|s|steam_json!({"name":s})).collect::<Vec<_>>();
+    let modes=names("categories").into_iter().filter(|v|{
+        let s=v["name"].as_str().unwrap_or("").to_lowercase();
+        s.contains("player")||s.contains("co-op")||s.contains("pvp")||s.contains("mmo")
+    }).collect::<Vec<_>>();
+    let platforms=["windows","mac","linux"].into_iter().filter(|p|d["platforms"][*p]==true).map(|p|steam_json!({"name":p})).collect::<Vec<_>>();
+    let shots=d["screenshots"].as_array().into_iter().flatten().filter_map(|v|v["path_full"].as_str()).map(|url|steam_json!({"image_id":url.replace("shared.akamai.","shared.fastly.").replace("shared.cloudflare.","shared.fastly.")})).collect::<Vec<_>>();
+    let mut companies=Vec::new();
+    for (key,role) in [("developers","developer"),("publishers","publisher")] {
+        for name in d[key].as_array().into_iter().flatten(){
+            companies.push(steam_json!({(role):true,"company":{"name":name}}));
+        }
+    }
+    Ok(steam_json!({"id":app_id,"name":d["name"],"summary":d["short_description"],"release":d["release_date"]["date"],"genres":names("genres"),"game_modes":modes,"platforms":platforms,"screenshots":shots,"involved_companies":companies}))
 }
 
 pub static AUTO:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);

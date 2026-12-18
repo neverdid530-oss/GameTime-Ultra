@@ -1,7 +1,7 @@
 import { ProcessTable, ProcessDialog } from "./Processes";
 import { Hero, Wellbeing } from "./Ultimate.jsx";
 import { useAutoArt } from "./SteamGrid";
-import { Weekly,Recent,Mini, Schedule, Upcoming, Reminders, Reminder } from "./Aurora";
+import { Weekly,Recent, Schedule, Upcoming, Reminders, Reminder } from "./Aurora";
 import { ListTree, Radar,CalendarCheck,PanelTop } from "lucide-react";
 import React, { useEffect, useState, useRef, useMemo } from "react";
 import { createRoot } from "react-dom/client";
@@ -44,20 +44,22 @@ import "./companion.css";
 import { PlayerHub, Pet, useDesktop, useCoverTone } from "./Profile";
 import { Contact } from "lucide-react";
 import "./profile.css";
+import { Discover, Welcome } from "./Eclipse";
+import "./eclipse.css";
 const sections = [
+  ["Overview", LayoutDashboard],
   ["Player hub", Contact],
   ["Now Playing", Radio],
-  ["Overview", LayoutDashboard],
   ["Games", Gamepad2],
-  ["Apps", Monitor],
+
   ["Processes", ListTree],
-  ["Discovered", Radar],
+  ["Discover", Radar],
   ["History", History],
   ["Schedule", CalendarCheck],
   ["Heatmap", CalendarDays],
   ["Wrapped", Sparkles],
 
-  ["Insights", ChartNoAxesColumn],
+
   ["Achievements", Trophy],
   ["Launcher accounts", Users],
   ["Appearance", Palette],
@@ -65,7 +67,7 @@ const sections = [
   ["Settings", Settings2],
 ];
 const defaults = {
-  home: "Games",
+  home: "Overview",
   font: "Theme default",
   motion: true, motionMode:"Smooth",speed:"Normal",
   eco: true,
@@ -93,7 +95,7 @@ function App() {
       ...JSON.parse(localStorage.preferences || "{}"),
     })),
     [page, navigate] = useState(
-      settings.home === "SteamGridDB" ? "Settings" : settings.home === "Spending" ? "Overview" : settings.home,
+      settings.home === "SteamGridDB" ? "Settings" : sections.some(([k])=>k===settings.home) ? settings.home : "Overview",
     ),
     [items, update] = useState([]),
     [suggestions, setSuggestions] = useState(0),
@@ -106,7 +108,6 @@ function App() {
     [notice, alert] = useState(""),
     [launching, busy] = useState({}),
     [historyTitle, setHistory] = useState(""),
-    [credentials, setCredentials] = useState({ client: "", token: "" }),
     [api, setApi] = useState("");
   const { midnight, defaultAccent, accentKey, wallpaperKey } = themePalette(
     settings.theme,
@@ -145,7 +146,9 @@ function App() {
     timer.current = setTimeout(() => alert(""), 4500);
   };
   useDesktop(settings, toast);
+  const loading=useRef(false);
   async function load() {
+    loading.current=true;
     const id = ++seq.current;
     try {
       const data = await invoke("dashboard");
@@ -157,9 +160,10 @@ function App() {
     } catch (e) {
       status("Tracking unavailable");
       toast(e);
-    }
+    } finally {if(id===seq.current)loading.current=false}
   }
   function go(to, tab = "General") {
+    if (to==="Apps") to="Processes";
     if (to === "Settings") setSettingsTab(tab);
     setHistory("");
     alert("");
@@ -169,7 +173,7 @@ function App() {
   }
   useEffect(() => {
     const reloadVisible = () => {
-      if (!document.hidden) load();
+      if (!document.hidden && !loading.current) load();
     };
     const poll = setInterval(
       reloadVisible,
@@ -250,7 +254,7 @@ function App() {
             ? "Archived. Restore in Settings."
             : "Restored to your library.",
         );
-      if (field === "app") toast(value ? "Moved to Apps." : "Moved to Games.");
+      if (field === "app") toast(value ? "Tracked as an app under Processes." : "Moved to Games.");
     } catch (e) {
       toast(e);
     }
@@ -280,7 +284,7 @@ function App() {
   }
   const controls = {
     go,
-    credentials,
+
     history(title) {
       go("History");
       setHistory(title);
@@ -313,7 +317,7 @@ function App() {
     games = visible.filter((g) => !g.app),
     apps = visible.filter((g) => g.app);
   const isApp = page === "Apps",
-    analytics = ["Insights", "Overview"].includes(page);
+    analytics = page==="Overview";
   const companionPage = ["Now Playing", "Heatmap", "Wrapped"].includes(page);
   const activeGame = runningGame(games);
   useAutoArt(activeGame, api, settings.autoArt, bump, toast);
@@ -390,7 +394,7 @@ function App() {
           <div>
             GameTime
             <small>
-              ULTRA <span>v3.1</span>
+              ULTRA <span>v3.2</span>
             </small>
           </div>
         </div>
@@ -408,19 +412,16 @@ function App() {
               >
                 <Icon size={18} />
                 <span>{navLabel(name)}</span>
-                {name === "Discovered" && suggestions > 0 && (
+                {name === "Processes" && suggestions > 0 && (
                   <small>{suggestions}</small>
                 )}
                 {name === "Games" && <small>{games.length}</small>}
-                {name === "Apps" && apps.length > 0 && (
-                  <small>{apps.length}</small>
-                )}
               </button>
             </React.Fragment>
           ))}
         </div>
         <div className="foot">
-          <button onClick={()=>invoke("desktop",{action:"mini",enable:true}).catch(e=>toast(String(e)))}><PanelTop size={16}/> Mini Mode</button>
+          <button onClick={()=>invoke("hud",{action:"status"}).then(on=>invoke("hud",{action:on?"hide":"show"})).catch(e=>toast(String(e)))}><PanelTop size={16}/> Toggle overlay</button>
           <div
             className={
               "track " +
@@ -437,15 +438,14 @@ function App() {
         </div>
       </div>
       <div className="workspace">
-        <div className="content">
-          {!companionPage && (
-            <header key={"header-" + page}>
+        <div className="content" data-page={page}>
+          <header key={"header-" + page}>
               <h1>
                 {navLabel(page)}
                 {midnight && <NightCharm />}
               </h1>
               <div className="spacer" />
-              {(analytics || page === "Games" || isApp) && (
+              {(analytics) && (
                 <nav>
                   {ranges.map((r, i) => (
                     <button
@@ -459,7 +459,6 @@ function App() {
                 </nav>
               )}
             </header>
-          )}
           {paused && (
             <div className="paused">
               <Pause size={14} />
@@ -468,10 +467,11 @@ function App() {
             </div>
           )}
           {page === "Games" && <Hero games={games} controls={controls} />}
-          {page==="Insights"&&<Weekly games={games} now={to}/>}
-          {page==="Games"&&<Recent games={games} controls={controls}/>}
+
+
           <Reminders toast={toast}/>
           {page==="Schedule"&&<Schedule games={games} controls={controls}/>}
+          {page==="Overview"&&<Welcome games={games} settings={settings} go={go}/>}
           {page==="Overview"&&<Upcoming go={go}/>}
           {page === "Overview" && <Wellbeing games={visible} now={to} />}
           {(page === "Games" || isApp) && (
@@ -482,11 +482,13 @@ function App() {
               app={isApp}
             />
           )}
-          {page === "Discovered" && (
-            <Discovery controls={controls} games={list} paused={paused} />
+          {page === "Discover" && (
+            <Discover games={games} />
           )}
           {page === "Processes" && (
             <>
+              <Discovery controls={controls} games={list} paused={paused} />
+              {!!apps.length && <details><summary>Tracked applications ({apps.length})</summary><Library games={apps} app controls={controls} settings={settings} change={change}/></details>}
               <p className="processIntro">
                 Choose a running .exe to track as an app or game. Your process
                 list stays on this PC.
@@ -508,7 +510,7 @@ function App() {
             <Preferences
               tab={page === "Appearance" ? "Appearance" : settingsTab}
               choose={setSettingsTab}
-              integrations={{ api, setApi, credentials, setCredentials, library: visible, initial: artTitle }}
+              integrations={{ api, setApi, library: visible, initial: artTitle }}
               {...{
                 settings,
                 change,
@@ -551,7 +553,7 @@ function App() {
           {page === "History" && (
             <HistoryView initial={historyTitle} library={visible} now={to} />
           )}
-          {["Insights", "Overview"].includes(page) && (
+          {page==="Overview" && (
             <Insights
               {...{ games, from, to, controls, go }}
               overview={page === "Overview"}
@@ -600,7 +602,7 @@ function App() {
 const overlay = getCurrentWindow().label === "overlay";
 const pet = getCurrentWindow().label === "pet";
 const label=getCurrentWindow().label;
-if (overlay || pet || label==="mini" || label==="reminder") document.body.style.background = "transparent";
+if (overlay || pet || label==="reminder") document.body.style.background = "transparent";
 createRoot(document.getElementById("root")).render(
-  label==="mini"?<Mini/>:label==="reminder"?<Reminder/>:pet ? <Pet /> : overlay ? <Counter overlay /> : <App />,
+  label==="reminder"?<Reminder/>:pet ? <Pet /> : overlay ? <Counter overlay /> : <App />,
 );
