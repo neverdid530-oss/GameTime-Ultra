@@ -1,3 +1,4 @@
+import { displayTitle } from "./titles.js";
 import React, { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -418,7 +419,7 @@ function Passport({ games, controls, refresh }) {
   const all = games.filter(
     (g) =>
       (!filter || stateOf(g) === filter) &&
-      g.title.toLowerCase().includes(search.toLowerCase()),
+      (g.title+" "+displayTitle(g)).toLowerCase().includes(search.toLowerCase()),
   );
   const g = games.find((g) => g.title === chosen);
 
@@ -452,7 +453,7 @@ function Passport({ games, controls, refresh }) {
         <div className="line wrap">
           <Art game={g} />
           <div>
-            <h2>{g.title}</h2>
+            <h2>{displayTitle(g)}</h2>
             <p>
               {playtime(g.elapsed)} · {g.sessions.length} sessions · {g.deaths}{" "}
               deaths
@@ -539,7 +540,7 @@ function Passport({ games, controls, refresh }) {
               <small>
                 {stateOf(x)} {x.archived ? " · Archived" : ""}
               </small>
-              <h3>{x.title}</h3>
+              <h3>{displayTitle(x)}</h3>
               <p>
                 {genreOf(x)} · {playtime(x.elapsed)}
               </p>
@@ -606,7 +607,7 @@ function Memories({ games, now }) {
           <Art game={g} />
           <div>
             <small>{kind}</small>
-            <h3>{g.title}</h3>
+            <h3>{displayTitle(g)}</h3>
           </div>
           <div className="spacer" />
           {seconds && <b>{playtime(seconds)}</b>}
@@ -750,7 +751,7 @@ function Profile({ games, s, now, change, go, pick }) {
           {top && <Art game={top} />}
           <div>
             <small>This month · {data.days.size} active days</small>
-            <h3>{top?.title || "Start a game to see your highlights"}</h3>
+            <h3>{top && displayTitle(top) || "Start a game to see your highlights"}</h3>
           </div>
           <div className="spacer" />
           <b>{playtime(data.total)}</b>

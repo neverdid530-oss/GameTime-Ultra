@@ -1,3 +1,4 @@
+import { displayTitle, savedTitle } from "./titles.js";
 import {nextEvent} from "./planner";
 import React, { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -67,7 +68,7 @@ function Card({ p, name, n, session, total, drag }) {
   const task=p.widgets.includes("Schedule")?nextEvent(JSON.parse(localStorage.getItem("aurora.planner")||"[]"),Date.now()):null
   const values = {
     Schedule: task ? task.start+" · "+task.title : "Nothing scheduled",
-    Title: name || "Waiting for game",
+    Title: savedTitle(name) || "Waiting for game",
     Session: (
       <>
         <Timer size={16} />
@@ -163,7 +164,7 @@ export function Studio({ overlay, hud, games = [], ...data }) {
         >
           <option value="">Default profile</option>
           {games.map((g) => (
-            <option key={g.title}>{g.title}</option>
+            <option key={g.title} value={g.title}>{displayTitle(g)}</option>
           ))}
         </select>
       </div>

@@ -533,3 +533,17 @@ test("one thousand games have deterministic shared activity",()=>{
  const games=Array.from({length:1000},(_,i)=>({title:String(i),sessions:[[0,1000]]}))
  assert.equal(breakdown(games,[0,1000]).rank[999][1],1)
 })
+
+import { renameTitle, displayTitle } from "./titles.js";
+test("rename and restore keep original tracking key and metadata", () => {
+ const original={cover:"art",goal:30,done:true};
+ const data=new Map([["game:ABC",JSON.stringify(original)]]);
+ const storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
+ const games=[{title:"ABC"},{title:"Other",alias:"Busy"}];
+ for(const value of [" ","other"," BUSY "])assert.throws(()=>renameTitle(storage,games,"ABC",value));
+ renameTitle(storage,games,"ABC"," New name ");
+ assert.equal(displayTitle({...games[0],...JSON.parse(data.get("game:ABC"))}),"New name");
+ renameTitle(storage,games,"ABC","ABC");
+ assert.deepEqual(JSON.parse(data.get("game:ABC")),original);
+ assert.equal(data.size,1);
+});

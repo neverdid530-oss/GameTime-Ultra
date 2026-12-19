@@ -1,4 +1,4 @@
-# GameTime Ultra • v3.2.0 Eclipse
+# GameTime Ultra • v3.2.1 Eclipse
 
 Windows x64 playtime tracker built with React, Tauri 2, Rust and bundled SQLite.
 

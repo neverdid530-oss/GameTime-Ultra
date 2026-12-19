@@ -1,3 +1,4 @@
+import { displayTitle } from "./titles.js";
 // An event sweep counts overlapping game sessions separately, as the dashboard does.
 function timed(title, kind, events, goals) {
   const changes = [];
@@ -53,7 +54,7 @@ export function achievements(games, now = new Date()) {
       starts.push(sessions.reduce((n, s) => Math.min(n, s.begin), Infinity));
     log.push(...sessions);
     ladders.push(
-      timed(game.title, "game", sessions, [1, 5, 10, 25, 50, 100, 250]),
+      timed(displayTitle(game), "game", sessions, [1, 5, 10, 25, 50, 100, 250]),
     );
   }
   log.sort((a, b) => a.begin - b.begin);

@@ -53,3 +53,28 @@ main .studioPanel .hudScene{min-height:190px}
 .colorList input[type=color]::-webkit-color-swatch-wrapper{padding:0}
 .colorList input[type=color]::-webkit-color-swatch{border:2px solid var(--line);border-radius:50%}
 main .welcome .eStats button:first-child{--tint:var(--accent)}
+
+/* Clear surfaces only. Keep controls, cover images and modal backdrops usable. */
+main[data-clear="true"] .content :is(.panel, .toolbar, .segments, .entry,
+  .cpMetrics > div, .welcome, .eStats button, .settingRow, .steamTiles button) {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+main[data-clear="true"] .content .settingRow + .settingRow {
+  border-top-color: var(--line) !important;
+}
+main[data-clear="true"] .content :is(.vHero,.cpHero) .cpBack {
+  display: none;
+}
+/* Text fill is inherited independently of currentColor used by SVG icons. */
+main[data-text-color="true"],
+main[data-text-color="true"] :is(input, textarea, select, button, option, output) {
+  -webkit-text-fill-color: var(--player-text);
+  text-shadow: 0 1px 3px #0006;
+}
+main[data-text-color="true"] ::placeholder {
+  -webkit-text-fill-color: var(--player-text);
+  opacity: .75;
+}

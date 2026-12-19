@@ -1,3 +1,4 @@
+import { displayTitle, savedTitle } from "./titles.js";
 import { Studio } from "./Studio";
 import { About } from "./Ultimate.jsx";
 import { hidden, coverWidth } from "./display";
@@ -108,10 +109,10 @@ export function Counter({ games, overlay = false, showControls }) {
             }}
           >
             <option value="">
-              Auto · {pin ? "running game" : name || "waiting"}
+              Auto · {pin ? "running game" : savedTitle(name) || "waiting"}
             </option>
             {games.map((g) => (
-              <option key={g.title}>{g.title}</option>
+              <option key={g.title} value={g.title}>{displayTitle(g)}</option>
             ))}
           </select>
           <button
@@ -258,7 +259,7 @@ export function Details({ game, close, controls }) {
           )}
           <article>
             <small>✦ GAME DETAILS</small>
-            <h1>{game.title}</h1>
+            <h1>{displayTitle(game)}</h1>
             <button type="button" onClick={close}>
               Close
             </button>
@@ -440,7 +441,7 @@ export function Picker({ games, close }) {
         {g ? (
           <div className="suggest">
             <Art game={g} />
-            <h2>{g.title}</h2>
+            <h2>{displayTitle(g)}</h2>
             <p>{hidden() ? "Suggested for this session" : g.why}</p>
           </div>
         ) : (

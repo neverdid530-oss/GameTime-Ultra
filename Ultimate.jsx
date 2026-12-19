@@ -1,3 +1,4 @@
+import { displayTitle, savedTitle } from "./titles.js";
 import React, { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { breakdown, activity, hours, fonts } from "./ultimate.js";
@@ -29,14 +30,14 @@ export function Hero({ games, controls }) {
           {g.live ? "NOW PLAYING" : last(g) ? "LAST PLAYED" : "IN YOUR LIBRARY"}
         </small>
         <h1>
-          {g.logo ? (
+          {g.logo && !g.alias ? (
             <img
               style={{ maxHeight: 80, maxWidth: "100%" }}
               src={g.logo}
               alt={g.title}
             />
           ) : (
-            g.title
+            displayTitle(g)
           )}
         </h1>
         <b>{g.info?.genres?.map((x) => x.name).join(" · ")}</b>
@@ -160,7 +161,7 @@ export function Wellbeing({ games, now }) {
                   hours(n)
                 }
                 style={{ height: (n / max) * 100 + "%",display:"flex",flexDirection:"column-reverse",overflow:"hidden",background:"var(--line)" }}
-              >{[...buckets[i]].map(([t,v])=><span key={t} title={t+" · "+hours(v)} style={{background:color(t),height:100*v/n+"%"}}/>)}</i>
+              >{[...buckets[i]].map(([t,v])=><span key={t} title={savedTitle(t)+" · "+hours(v)} style={{background:color(t),height:100*v/n+"%"}}/>)}</i>
             ))}
           </div>
           <small>
@@ -173,7 +174,7 @@ export function Wellbeing({ games, now }) {
       <div className="colorList">{rank.map(([title,n])=>(
           <div className="line" key={title}>
             <input type="color" aria-label={"Color for "+title} value={color(title)} onChange={e=>{const next={...colors,[title]:e.target.value};paint(next);localStorage.chartColors=JSON.stringify(next)}}/>
-            {title}
+            {savedTitle(title)}
             <div className="spacer" />
             {hours(n)}
           </div>

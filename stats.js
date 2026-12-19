@@ -1,3 +1,4 @@
+import { displayTitle } from "./titles.js";
 export const ranges = [
   "Today",
   "7 days",
@@ -64,7 +65,7 @@ export function last(g) {
 export function filterLibrary(games, query, filter, sort) {
   const search = query.trim().toLowerCase();
   const byTitle = (a, b) =>
-    a.title.localeCompare(b.title, undefined, { numeric: true });
+    displayTitle(a).localeCompare(displayTitle(b), undefined, { numeric: true });
   const order = {
     "Last played": (a, b) =>
       Number(b.live) - Number(a.live) ||
@@ -78,7 +79,7 @@ export function filterLibrary(games, query, filter, sort) {
   return games
     .filter(
       (g) =>
-        (g.title + " " + g.exe).toLowerCase().includes(search) &&
+        (displayTitle(g) + " " + g.title + " " + g.exe).toLowerCase().includes(search) &&
         {
           All: true,
           Favorites: g.favorite,

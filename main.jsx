@@ -1,3 +1,4 @@
+import { displayTitle, renameTitle } from "./titles.js";
 import { ProcessTable, ProcessDialog } from "./Processes";
 import { Hero, Wellbeing } from "./Ultimate.jsx";
 import { useAutoArt } from "./SteamGrid";
@@ -28,7 +29,7 @@ import { Achievements } from "./Achievements";
 import { Launchers } from "./Launchers";
 import { Preferences } from "./Preferences";
 import { setDisplay, navLabel } from "./display";
-import { ranges, start, stats } from "./stats";
+import { start, stats } from "./stats";
 import "./style.css";
 import "./upgrade.css";
 import { NightSky, NightLogo, NightCharm } from "./NightSky";
@@ -72,6 +73,8 @@ const defaults = {
   motion: true, motionMode:"Smooth",speed:"Normal",
   eco: true,
   glass: 95,
+  textColor: "",
+  panelOverride: false,
   theme: themeDefaults(localStorage),
   text: 100,
   menu: 100,
@@ -117,6 +120,8 @@ function App() {
     () => localStorage.getItem(wallpaperKey) || "",
     [wallpaperKey, rev],
   );
+  // Use a clear canvas with wallpaper until the player explicitly sets opacity.
+  const panelOpacity = background && !settings.panelOverride ? 0 : settings.glass;
   function customize(key, value) {
     if (value) localStorage.setItem(key, value);
     else localStorage.removeItem(key);
@@ -267,7 +272,7 @@ function App() {
     busy((old) => ({ ...old, [g.title]: true }));
     try {
       await invoke("launch", { title: g.title });
-      toast("Starting " + g.title);
+      toast("Starting " + displayTitle(g));
     } catch (e) {
       toast(e);
     }
@@ -285,6 +290,12 @@ function App() {
   const controls = {
     go,
 
+    rename(game, value) {
+      renameTitle(localStorage, list, game.title, value);
+      bump(n => n + 1);
+      modal(null);
+      toast(value.trim() === game.title ? "Original title restored." : "Game renamed.");
+    },
     history(title) {
       go("History");
       setHistory(title);
@@ -304,7 +315,7 @@ function App() {
     artSaved(g) {
       bump((v) => v + 1);
       go(g.app ? "Apps" : "Games");
-      toast("Artwork saved for " + g.title);
+      toast("Artwork saved for " + displayTitle(g));
     },
   };
   const from = start(settings.range),
@@ -316,8 +327,7 @@ function App() {
   const visible = list.filter((g) => !g.archived),
     games = visible.filter((g) => !g.app),
     apps = visible.filter((g) => g.app);
-  const isApp = page === "Apps",
-    analytics = page==="Overview";
+  const isApp = page === "Apps";
   const companionPage = ["Now Playing", "Heatmap", "Wrapped"].includes(page);
   const activeGame = runningGame(games);
   useAutoArt(activeGame, api, settings.autoArt, bump, toast);
@@ -354,7 +364,9 @@ function App() {
       data-type={settings.font !== "Theme default"}
       data-mode={settings.motionMode}
       data-motion={settings.motion && settings.motionMode!=="Minimal" && !(settings.eco && activeGame)}
-      data-glass={settings.glass !== 95}
+      data-glass={panelOpacity !== 95}
+      data-clear={panelOpacity === 0}
+      data-text-color={!!settings.textColor}
       data-large={settings.text >= 135}
       data-photo={!!background}
       style={{
@@ -362,7 +374,8 @@ function App() {
         "--blur": (settings.blur ?? 0) + "px",
         "--tempo":({Fast:".16s",Normal:".32s",Slow:".6s"})[settings.speed],
         "--customFont": settings.font,
-        "--glass": settings.glass + "%",
+        "--glass": panelOpacity + "%",
+        "--player-text": settings.textColor || undefined,
         "--text": settings.text / 100,
         "--menu": settings.menu / 100,
         "--scale": settings.content / 100,
@@ -394,7 +407,7 @@ function App() {
           <div>
             GameTime
             <small>
-              ULTRA <span>v3.2</span>
+              ULTRA <span>v3.2.1</span>
             </small>
           </div>
         </div>
@@ -445,19 +458,6 @@ function App() {
                 {midnight && <NightCharm />}
               </h1>
               <div className="spacer" />
-              {analytics && (
-                <nav>
-                  {ranges.map((r, i) => (
-                    <button
-                      key={r}
-                      aria-pressed={settings.range === i}
-                      onClick={() => change("range", i)}
-                    >
-                      {navLabel(r)}
-                    </button>
-                  ))}
-                </nav>
-              )}
             </header>
           {paused && (
             <div className="paused">
@@ -512,7 +512,7 @@ function App() {
               choose={setSettingsTab}
               integrations={{ api, setApi, library: visible, initial: artTitle }}
               {...{
-                settings,
+                settings: { ...settings, glass: panelOpacity },
                 change,
                 accent: baseAccent,
                 defaultAccent,

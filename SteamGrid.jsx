@@ -1,3 +1,4 @@
+import { displayTitle } from "./titles.js";
 import React, { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { KeyRound, ExternalLink, Search, Check, Images, X } from "lucide-react";
@@ -95,7 +96,7 @@ function GridSearch({ target, library, select, api, controls }) {
             >
               {library.map((g) => (
                 <option key={g.title} value={g.title}>
-                  {g.title}
+                  {displayTitle(g)}
                   {g.app ? " · App" : ""}
                 </option>
               ))}

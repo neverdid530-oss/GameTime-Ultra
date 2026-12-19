@@ -1,3 +1,4 @@
+import { displayTitle } from "./titles.js";
 import React, { useState } from "react";
 import {
   Clock3,
@@ -33,7 +34,7 @@ export function Timeline({ games, from, to, compact = false }) {
           >
             <option value="">All titles</option>
             {games.map((g) => (
-              <option key={g.title}>{g.title}</option>
+              <option key={g.title} value={g.title}>{displayTitle(g)}</option>
             ))}
           </select>
         )}
@@ -42,7 +43,7 @@ export function Timeline({ games, from, to, compact = false }) {
         <div key={i} className="session line">
           <Art game={g} />
           <div className="name">
-            <strong>{g.title}</strong>
+            <strong>{displayTitle(g)}</strong>
             <small>{day(begin)}</small>
           </div>
           <div className="spacer" />
@@ -160,7 +161,7 @@ export function Insights({ games, from, to, controls, overview = false, go }) {
             {active.map((g) => (
               <div className="share line" key={g.title}>
                 <Art game={g} />
-                <strong>{g.title}</strong>
+                <strong>{displayTitle(g)}</strong>
                 <div className="bar">
                   <div style={{ width: (100 * g.time) / total + "%" }} />
                 </div>
@@ -177,7 +178,7 @@ export function Insights({ games, from, to, controls, overview = false, go }) {
               .map((g) => (
                 <div className="share line" key={g.title}>
                   <Art game={g} />
-                  <strong>{g.title}</strong>
+                  <strong>{displayTitle(g)}</strong>
                   <div className="spacer" />
                   <Progress game={g} />
                 </div>

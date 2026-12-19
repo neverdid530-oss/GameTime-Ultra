@@ -1,3 +1,4 @@
+import { displayTitle } from "./titles.js";
 import { Integration } from "./SteamGrid";
 import React, { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -100,7 +101,7 @@ const groups = [
   [
     "Appearance",
     Palette,
-    "theme transparency motion dynamic light dark dusk midnight kawaii pink wallpaper background font text color menu content size poster quality dimming",
+    "theme opacity transparency motion dynamic light dark dusk midnight kawaii pink wallpaper background font text color menu content size poster quality dimming",
   ],
   ["Shortcuts", Keyboard, "hotkeys keyboard counter overlay search"],
   ["SteamGridDB", Image, "artwork covers banner icon logo api key"],
@@ -386,6 +387,7 @@ export function Preferences({
                                   "content",
                                   "menu",
                                   "glass",
+                                  "textColor",
                                   "dim",
                                   "curve",
                                   "blur",
@@ -415,7 +417,7 @@ export function Preferences({
                         themePalette(style.theme).accentKey,
                         accent,
                       );
-                      change(style);
+                      change({ textColor: "", ...style, panelOverride: true });
                     }}
                   >
                     <option disabled value="">
@@ -468,17 +470,17 @@ export function Preferences({
                 </Row>
                 <Row
                   name="Panel opacity"
-                  desc="Let your wallpaper show through."
+                  desc="At 0%, panels have no tint or blur. Wallpaper dimming is separate."
                 >
                   <label className="sizeSlider">
                     <input
                       type="range"
-                      min="60"
+                      min="0"
                       max="100"
                       step="5"
                       aria-label="Panel opacity"
                       value={s.glass}
-                      onChange={(e) => change("glass", Number(e.target.value))}
+                      onChange={(e) => change({ glass: Number(e.target.value), panelOverride: true })}
                     />
                     <output>{s.glass}%</output>
                   </label>
@@ -504,6 +506,16 @@ export function Preferences({
                     value={!!s.dynamic}
                     set={set("dynamic")}
                   />
+                </Row>
+                <Row name="Text color" desc="Apply one color across the main app. Reset to restore theme colors.">
+                  <div className="line wrap">
+                    <input type="color" aria-label="Text color"
+                      value={s.textColor || (["Light", "Neko Cloud"].includes(s.theme) ? "#211e2c" : "#ffffff")}
+                      onChange={e => change("textColor", e.target.value)} />
+                    <output>{s.textColor || "Theme"}</output>
+                    <button className="secondary" aria-label="Reset text color"
+                      onClick={() => change("textColor", "")}><RotateCcw size={15}/> Reset</button>
+                  </div>
                 </Row>
                 <Row
                   name="Accent color"
@@ -675,7 +687,7 @@ export function Preferences({
             {name === "Archive" &&
               (archived.length ? (
                 archived.map((g) => (
-                  <Row key={g.title} name={g.title} desc={g.exe}>
+                  <Row key={g.title} name={displayTitle(g)} desc={g.exe}>
                     <button
                       className="secondary"
                       onClick={() => controls.pref(g, "archived", false)}
@@ -694,7 +706,7 @@ export function Preferences({
                   name="GameTime Ultra"
                   desc="Windows desktop · Tauri, React and SQLite"
                 >
-                  <b>v3.2.0</b>
+                  <b>v3.2.1</b>
                 </Row>
                 <Row
                   name="Database backup"

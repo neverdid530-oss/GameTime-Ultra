@@ -1,3 +1,4 @@
+import { displayTitle, savedTitle } from "./titles.js";
 import React, { useState, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -110,7 +111,7 @@ function Playing({ games, now, controls, paused, go }) {
                 : "●  Live session"
               : "Ready to play"}
           </small>
-          <h2>{g.title}</h2>
+          <h2>{displayTitle(g)}</h2>
           <div className="cpClock">
             <Clock key={g.title} game={g} paused={paused} />
           </div>
@@ -142,7 +143,7 @@ function Playing({ games, now, controls, paused, go }) {
                 onChange={(e) => pick(e.target.value)}
               >
                 {choices.map((x) => (
-                  <option key={x.title}>{x.title}</option>
+                  <option key={x.title} value={x.title}>{displayTitle(x)}</option>
                 ))}
               </select>
             )}
@@ -221,7 +222,7 @@ function Heat({ data, year, today }) {
                   {entry ? (
                     [...entry.titles].map(([t, n]) => (
                       <div className="cpRow" key={t}>
-                        {t}
+                        {savedTitle(t)}
                         <b>{playtime(n)}</b>
                       </div>
                     ))
@@ -293,8 +294,8 @@ function Wrapped({ data, label, controls }) {
       write("0" + (i + 1), 65, y, 30, "#fea0d3");
       c.fillStyle = ["#ba85fa","#5ccafa","#fa92c8","#f7be63","#46c998"][i]
       c.beginPath();c.arc(157,y-11,23,0,2*Math.PI);c.fill()
-      write(game.title.slice(0,1),146,y-2,24,"#170e29",23)
-      write(game.title, 200, y, 33, "#fff", 650);
+      write(displayTitle(game).slice(0,1),146,y-2,24,"#170e29",23)
+      write(displayTitle(game), 200, y, 33, "#fff", 650);
       write(playtime(time), 913, y, 30, "#fff", 210);
       c.fillStyle = "#ffffff22";
       c.fillRect(136, y + 18, 740, 8);
@@ -359,14 +360,14 @@ function Wrapped({ data, label, controls }) {
             <small className="cpTag">
               {label} · #{slide + 1}
             </small>
-            <h2>{rows[slide].game.title}</h2>
+            <h2>{displayTitle(rows[slide].game)}</h2>
             <p>
               {playtime(rows[slide].time)} · {rows[slide].count} sessions
             </p>
           </div>
         </div>
       )}
-      <div className="ranked">{rows.map(({game,time},i)=><article key={game.title}><Art game={game}/><small>#{i+1}</small><b>{game.title}</b><span>{playtime(time)}</span></article>)}</div>
+      <div className="ranked">{rows.map(({game,time},i)=><article key={game.title}><Art game={game}/><small>#{i+1}</small><b>{displayTitle(game)}</b><span>{playtime(time)}</span></article>)}</div>
       <canvas
         style={{ display: rows[slide] ? "none" : "block" }}
         ref={canvas}

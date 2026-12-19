@@ -1,3 +1,4 @@
+import { displayTitle, savedTitle } from "./titles.js";
 import React, { useState, useRef, useMemo } from "react";
 import {
   ChartNoAxesColumn,
@@ -188,7 +189,7 @@ function Bars({ data, start, end }) {
               onMouseEnter={() => show(i)}
               title={[
                 span(b),
-                ...[...b.titles].map(([t, n]) => t + " · " + playtime(n)),
+                ...[...b.titles].map(([t, n]) => savedTitle(t) + " · " + playtime(n)),
               ].join("\n")}
             >
               {[...b.titles]
@@ -223,7 +224,7 @@ function Bars({ data, start, end }) {
           >
             <i style={{ background: color.get(game.title) }} />
             <Art game={game} />
-            <span>{game.title}</span>
+            <span>{displayTitle(game)}</span>
             <b>{playtime(time)}</b>
           </button>
         ))}
@@ -294,7 +295,7 @@ export function HistoryView({ library, now, initial = "" }) {
           {library
             .filter((g) => apps || !g.app)
             .map((g) => (
-              <option key={g.title}>{g.title}</option>
+              <option key={g.title} value={g.title}>{displayTitle(g)}</option>
             ))}
         </select>
         <div className="spacer" />
@@ -352,7 +353,7 @@ export function HistoryView({ library, now, initial = "" }) {
               value={longest ? playtime(longest.seconds) : "—"}
               description={
                 longest
-                  ? longest.game.title + " · " + short(dayOf(longest.begin))
+                  ? displayTitle(longest.game) + " · " + short(dayOf(longest.begin))
                   : "No sessions"
               }
             />
@@ -373,7 +374,7 @@ export function HistoryView({ library, now, initial = "" }) {
               value={top ? playtime(top.time) : "—"}
               description={
                 top
-                  ? top.game.title +
+                  ? displayTitle(top.game) +
                     " · " +
                     Math.round((100 * top.time) / total) +
                     "%"
@@ -400,7 +401,7 @@ export function HistoryView({ library, now, initial = "" }) {
               game={recent}
               label="On a roll"
               value={dr(roll)}
-              description={recent?.title || "No sessions"}
+              description={recent && displayTitle(recent) || "No sessions"}
             />
           </div>
         </div>
@@ -509,7 +510,7 @@ export function HistoryView({ library, now, initial = "" }) {
               <span>{i + 1}</span>
               <Art game={game} />
               <div className="name">
-                <strong>{game.title}</strong>
+                <strong>{displayTitle(game)}</strong>
                 <small>{dr(count)}</small>
               </div>
               <div className="bar">

@@ -1,3 +1,4 @@
+import { displayTitle } from "./titles.js";
 import React,{useState,useEffect,useRef} from 'react'
 import {CalendarDays,ChevronLeft,ChevronRight,Plus,Check,Clock3,GripVertical,Trash2,ArrowUpRight,X,Skull} from 'lucide-react'
 import {invoke} from '@tauri-apps/api/core'
@@ -114,7 +115,7 @@ export function Schedule({games,controls}){
  {rows.length>0&&<small>Drag an activity onto another date to move just that occurrence. Reminders need GameTime open or in the tray.</small>}
  {error&&!draft&&<p role="alert">{error}</p>}
  {draft&&<aside><form className="details flow aurEdit" onSubmit={submit}><div className="aurLine"><h2>{existing?'Edit activity':'New activity'}</h2><button aria-label="Cancel" type="button" onClick={()=>{edit(null);msg('')}}><X size={18}/></button></div>
- <label>Game<select aria-label="Game" value={draft.game} onChange={e=>edit({...draft,game:e.target.value,title:draft.title||e.target.value})}><option value="">Custom activity</option>{games.map(g=><option key={g.title}>{g.title}</option>)}</select></label>
+ <label>Game<select aria-label="Game" value={draft.game} onChange={e=>edit({...draft,game:e.target.value,title:draft.title||e.target.value})}><option value="">Custom activity</option>{games.map(g=><option key={g.title} value={g.title}>{displayTitle(g)}</option>)}</select></label>
  <label>Activity<input required maxLength={100} value={draft.title} placeholder="Daily quests, gym, study…" onChange={e=>change('title',e.target.value)}/></label>
  <div className="aurLine">{['date','start','end'].map(k=><label key={k}>{k}<input aria-label={k} type={k==='date'?'date':'time'} required value={draft[k]} onChange={e=>change(k,e.target.value)}/></label>)}</div>
  <div className="aurLine">{Object.entries({repeat:['Once','Daily','Weekly','Monthly','Weekdays'],priority:['Normal','High','Low'],remind:['Off','0','5','15','30','60']}).map(([k,options])=><label key={k}>{k}<select aria-label={k} value={draft[k]} onChange={e=>change(k,e.target.value)}>{options.map(v=><option key={v} value={v}>{k==='remind'&&v!=='Off'?v==='0'?'At start':v+' min before':v}</option>)}</select></label>)}</div>

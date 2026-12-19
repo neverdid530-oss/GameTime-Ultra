@@ -1,6 +1,8 @@
+import { displayTitle } from "./titles.js";
 import React, { useState, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
+  Pencil,
   Search,
   LayoutGrid,
   List,
@@ -127,22 +129,22 @@ export function GameCard({ game: g, controls }) {
   const title = g.live
     ? "Currently running"
     : !g.path
-      ? "Choose an executable to launch " + g.title
-      : "Launch " + g.title;
+      ? "Choose an executable to launch " + displayTitle(g)
+      : "Launch " + displayTitle(g);
   const FavoriteIcon = controls.midnight ? Heart : Star;
   const toggleFavorite = () => pref(g, "favorite", !g.favorite);
   return (
     <div className="entry">
       <button
         className="poster"
-        aria-label={"Edit " + g.title}
+        aria-label={"Edit " + displayTitle(g)}
         onClick={() => modal({ type: "edit", game: g })}
       >
         <Art game={g} />
         <span className="caption">
-          <strong title={g.title}>
+          <strong title={displayTitle(g)}>
             {g.icon && <img width="17" height="17" src={g.icon} alt="" />}{" "}
-            {g.title}
+            {displayTitle(g)}
           </strong>
           <span className="captionStats">
             <Clock3 size={13} />
@@ -189,7 +191,7 @@ export function GameCard({ game: g, controls }) {
         </button>
         <button
           className="more"
-          aria-label={"Options for " + g.title}
+          aria-label={"Options for " + displayTitle(g)}
           onClick={() => modal({ type: "options", game: g })}
         >
           <Ellipsis size={19} />
@@ -395,11 +397,38 @@ export function Library({ games, app, controls, settings, change }) {
 }
 export function Options({ game: g, controls }) {
   const { modal, pref } = controls;
+  const [editing, edit] = useState(false);
+  const [draft, setDraft] = useState(displayTitle(g));
+  const [error, warn] = useState("");
+  function saveTitle(value) {
+    try { controls.rename(g, value); }
+    catch (e) { warn(e.message); }
+  }
+  if (editing) return (
+    <aside>
+      <form className="panel modal flow" onSubmit={e => { e.preventDefault(); saveTitle(draft); }}>
+        <h2>Rename game</h2>
+        <label className="field">Display title
+          <input autoFocus required maxLength={100} value={draft}
+            onFocus={e => e.target.select()}
+            onChange={e => { setDraft(e.target.value); warn(""); }} />
+        </label>
+        <small>Original title · {g.title}</small>
+        <small>Tracking, playtime and artwork stay linked to the original game.</small>
+        {error && <p role="alert">{error}</p>}
+        {g.alias && <button type="button" onClick={() => saveTitle(g.title)}>Restore original title</button>}
+        <div className="line wrap">
+          <button type="button" onClick={() => { edit(false); setDraft(displayTitle(g)); warn(""); }}>Cancel</button>
+          <button className="primary" disabled={!draft.trim()} type="submit">Save title</button>
+        </div>
+      </form>
+    </aside>
+  );
   return (
     <aside>
       <div className="panel modal options">
         <div className="line">
-          <h2>{g.title}</h2>
+          <h2>{displayTitle(g)}</h2>
           <div className="spacer" />
           <button onClick={() => modal(null)} aria-label="Close">
             <X />
@@ -421,6 +450,7 @@ export function Options({ game: g, controls }) {
             </>
           )}
         </p>
+        {!g.app && <button onClick={() => edit(true)}><Pencil />Rename game</button>}
         {!g.app && (
           <button
             onClick={() =>
