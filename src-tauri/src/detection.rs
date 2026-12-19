@@ -29,7 +29,7 @@ pub(crate) fn basename(path: &str) -> &str {
 
 pub(crate) fn is_launcher(name: &str) -> bool {
     let lower = name.to_lowercase();
-    lower.contains("launcher") || matches!(lower.as_str(),
+    lower == "silverpalaceclient.exe" || lower.contains("launcher") || matches!(lower.as_str(),
         "steam.exe" | "hoyoplay.exe" | "battle.net.exe" | "riotclientservices.exe" |
         "eadesktop.exe" | "ubisoftconnect.exe" | "galaxyclient.exe" | "playnite.desktopapp.exe" |
         "xboxpcapp.exe" | "rockstargameslauncher.exe" | "upc.exe")
@@ -109,7 +109,9 @@ fn inspect(raw: &str, launched:bool) -> Option<Candidate> {
     } else { None };
     let vendor = dirs.iter().skip(1).find(|d| matches!(d.to_ascii_lowercase().as_str(),
         "kuro games"|"kurogames"|"hoyoplay"|"hoyoverse"|"mihoyo"|"battle.net"|"rockstar games"|"ubisoft"));
-    let title = if lower=="genshinimpact.exe" || lower=="yuanshen.exe" {
+    let title = if lower=="silverpalaceclient-win64-shipping.exe" {
+        "Silver Palace"
+    } else if lower=="genshinimpact.exe" || lower=="yuanshen.exe" {
         "Genshin Impact"
     } else if lower=="starrail.exe" {
         "Honkai Star Rail"
@@ -125,7 +127,9 @@ fn inspect(raw: &str, launched:bool) -> Option<Candidate> {
     } else { base };
     let title = title.replace('_'," ").trim().to_owned();
     if title.is_empty() || title.len()>320 {return None}
-    let (reason, strong) = if matches!(lower.as_str(),"yuanshen.exe"|"genshinimpact.exe"|"starrail.exe"|"zenlesszonezero.exe") && (vendor.is_some() || launched) {
+    let (reason, strong) = if lower=="silverpalaceclient-win64-shipping.exe" {
+        ("Silver Palace gameplay client".into(), true)
+    } else if matches!(lower.as_str(),"yuanshen.exe"|"genshinimpact.exe"|"starrail.exe"|"zenlesszonezero.exe") && (vendor.is_some() || launched) {
         ("Launcher game executable".to_string(),true)
     } else if lower=="client-win64-shipping.exe" && key.replace(' ', "").contains("wutheringwaves") {
         ("Wuthering Waves client".into(),true)
@@ -296,6 +300,7 @@ fn rules(db:&Connection)->ResultStr<Vec<Rule>>{
 
 fn title_alias(title:&str)->Option<&'static str>{
     match folded(title).as_str() {
+        "silverpalace"=>Some("silverpalaceclient-win64-shipping.exe"),
         "wutheringwaves"|"wuwa"=>Some("client-win64-shipping.exe"),
         "genshinimpact"=>Some("genshinimpact.exe"),
         "honkaistarrail"|"hsr"=>Some("starrail.exe"),
@@ -521,6 +526,27 @@ mod tests {
     }
     fn tracker()->Tracker {Tracker::new(Connection::open_in_memory().unwrap()).unwrap()}
 
+    #[test]
+    fn silver_palace_tracks_client_only_and_respects_untrack(){
+        let mut t=tracker();
+        let stub=r"D:\Games\Silver Palace\SilverPalaceClient.exe";
+        let client=r"D:\Games\Silver Palace\Binaries\Win64\SilverPalaceClient-Win64-Shipping.exe";
+        assert!(inspect(stub,true).is_none());
+        t.scan(10,&scene(&[client,stub])).unwrap();
+        t.scan(14,&scene(&[client,stub])).unwrap();
+        t.scan(18,&scene(&[stub])).unwrap();
+        let before=snapshot(&t).unwrap();
+        assert_eq!(before.len(),1);
+        assert_eq!(before[0].title,"Silver Palace");
+        assert!(!before[0].app && !before[0].live);
+        t.db.execute("INSERT INTO preferences(title,archived) VALUES('Silver Palace',1) ON CONFLICT(title) DO UPDATE SET archived=1",[]).unwrap();
+        t.scan(22,&scene(&[client,stub])).unwrap();
+        t.scan(26,&scene(&[client,stub])).unwrap();
+        let after=snapshot(&t).unwrap();
+        assert_eq!(after.len(),1);
+        assert!(after[0].archived && !after[0].live);
+        assert_eq!(after[0].sessions,before[0].sessions);
+    }
     #[test]
     fn first_launch_is_backdated_and_survives_restart(){
         let mut t=tracker();

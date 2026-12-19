@@ -85,3 +85,8 @@ main[data-photo=true] .content :is(.panel,.toolbar,.entry):not(.modal,.cpHero,.h
 .uHud .gameImage .blank{display:grid;place-items:center}
 .uHud .hudValues:has(>span:nth-child(6)){font-size:min(1em,14px);gap:4px 10px}
 .uHud .hudValues:has(>span:nth-child(9)){font-size:12px}
+.processRow.item.manageProcess { cursor:pointer }
+.processRow.item.manageProcess .procAction {gap:3px;padding:6px 3px;color:var(--bright)}
+.processRow.manageProcess:is(:hover,[aria-expanded=true]) .procAction {background:var(--tint)}
+.processActions{padding:14px 18px;background:var(--surface);border-left:3px solid var(--accent);overflow-wrap:anywhere}
+.processActions small{display:block;margin:5px 0 12px;color:var(--muted)}

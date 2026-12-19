@@ -1,5 +1,8 @@
+export const silverClient = exe => exe.toLowerCase() === "silverpalaceclient-win64-shipping.exe";
 const labels = new Map(
   Object.entries({
+    "silverpalaceclient-win64-shipping.exe": "Silver Palace",
+    "silverpalaceclient.exe": "Silver Palace launcher",
     "chrome.exe": "Google Chrome",
     "msedge.exe": "Microsoft Edge",
     "explorer.exe": "Windows Explorer",
@@ -57,13 +60,13 @@ export function processRows(samples, library, search, filter, sort, desc) {
   return samples
     .map((p) => {
       const match = tracked(p.exe, p.path);
-      return { ...p, match, title: match?.title || processTitle(p.exe) };
+      return { ...p, match, title: match?.alias || match?.title || processTitle(p.exe) };
     })
     .filter(
       (p) =>
         (filter === "All" || (filter === "New" ? !p.match : !!p.match)) &&
         (!term ||
-          [p.title, p.exe, p.path || "", ...p.pids].some((value) =>
+          [p.title, p.match?.title || "", processTitle(p.exe), p.exe, p.path || "", ...p.pids].some((value) =>
             String(value).toLowerCase().includes(term),
           )),
     )

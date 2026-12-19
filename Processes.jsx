@@ -14,7 +14,7 @@ import {
   Check,
   Link2,
 } from "lucide-react";
-import { processRows, memorySize } from "./process-list";
+import { processRows, memorySize, silverClient } from "./process-list";
 
 export function ProcessTable({
   library,
@@ -32,6 +32,18 @@ export function ProcessTable({
     [filter, choose] = useState("All"),
     [order, sort] = useState(["memory", true]),
     [auto, toggle] = useState(true);
+  const [opened, open] = useState(null);
+  const [saving, save] = useState(false);
+  async function changeTracking(game, field, value) {
+    if (saving) return;
+    save(true);
+    try {
+      await controls.pref(game, field, value, true);
+      open(null);
+    } finally {
+      save(false);
+    }
+  }
   const pending = useRef(false),
     box = useRef();
   async function refresh() {
@@ -50,7 +62,7 @@ export function ProcessTable({
     }
   }
   useEffect(() => {
-    if (!active) return;
+    if (!active || opened) return;
     if (!items || auto) refresh();
     if (auto) {
       const id = setInterval(() => {
@@ -58,18 +70,18 @@ export function ProcessTable({
       }, 3500);
       return () => clearInterval(id);
     }
-  }, [auto, active]);
+  }, [auto, active, opened]);
   const rows = processRows(items || [], library, term, filter, ...order);
   function select(p) {
     const game = target || p.match;
     if (p.match?.archived) {
-      controls.pref(p.match, "archived", false);
+      changeTracking(p.match, "archived", false);
       return;
     }
     controls.modal({
       type: "add",
       game,
-      app: game?.app ?? app,
+      app: game?.app ?? (silverClient(p.exe) ? false : app),
       source: p,
       trackingOnly,
       drop: p.path || p.exe,
@@ -90,6 +102,7 @@ export function ProcessTable({
             placeholder="Search name, .exe, PID or path"
             value={term}
             onChange={(e) => {
+              open(null);
               query(e.target.value);
               box.current?.scrollTo(0, 0);
             }}
@@ -119,6 +132,7 @@ export function ProcessTable({
             key={f}
             aria-pressed={filter === f}
             onClick={() => {
+              open(null);
               choose(f);
               box.current?.scrollTo(0, 0);
             }}
@@ -168,12 +182,15 @@ export function ProcessTable({
               p.match.tracking_path?.toLowerCase() === p.path.toLowerCase() ||
               (!p.match.custom_tracking &&
                 p.path.toLowerCase() === p.match.path?.toLowerCase()));
-          const disabled = !!occupied || !!linked;
+          const managed = !target && !!p.match && !p.match.archived;
+          const key = JSON.stringify([p.exe,p.path,p.match?.title]);
+          const expanded = managed && opened === key;
+          const disabled = !!occupied || (!!linked && !managed) || saving;
           const action = occupied
             ? "In library"
             : p.match?.archived
               ? "Restore"
-              : linked
+              : linked || managed
                 ? p.match.app
                   ? "App"
                   : "Game"
@@ -182,7 +199,7 @@ export function ProcessTable({
                   : p.match
                     ? "Link"
                     : "Add";
-          const Icon = disabled
+          const Icon = occupied || linked || managed
             ? Check
             : p.match?.archived
               ? Undo2
@@ -193,10 +210,11 @@ export function ProcessTable({
                   : Plus;
           const ids = p.pids.join(", ");
           return (
+            <React.Fragment key={key}>
             <button
               type="button"
-              key={p.exe + "|" + p.path}
-              className={"processRow item" + (disabled ? " present" : "")}
+              aria-expanded={managed ? expanded : undefined}
+              className={"processRow item" + (managed ? " present manageProcess" : disabled ? " present" : "")}
               disabled={disabled}
               aria-label={action + " " + p.exe}
               title={
@@ -204,7 +222,7 @@ export function ProcessTable({
                 " • PID " +
                 ids
               }
-              onClick={() => select(p)}
+              onClick={() => managed ? open(expanded ? null : key) : select(p)}
             >
               <span className="processName">
                 <span
@@ -246,8 +264,25 @@ export function ProcessTable({
               <span className="procAction">
                 <Icon size={14} />
                 {action}
+                {managed && (expanded ? <ChevronUp/> : <ChevronDown/>)}
               </span>
             </button>
+            {expanded && (
+              <div className="processActions" role="group" aria-label={"Tracking options for " + p.exe}
+                ref={el => { if(el) el.scrollIntoView({block:"nearest"}); }}>
+                <strong>{p.title}</strong>
+                <small>{p.exe} · Untracking stops this title’s timer and keeps its history. Restore it here or in Settings.</small>
+                <div className="line wrap">
+                  <button disabled={saving} className="secondary" onClick={()=>changeTracking(p.match,"archived",true)}>Untrack</button>
+                  <button disabled={saving} className="primary" onClick={()=>changeTracking(p.match,"app",!p.match.app)}>
+                    {p.match.app ? "Move to Games" : "Move to Apps"}
+                  </button>
+                  {!linked && <button disabled={saving} onClick={()=>select(p)}>Link executable</button>}
+                  <button disabled={saving} onClick={()=>open(null)}>Cancel</button>
+                </div>
+              </div>
+            )}
+            </React.Fragment>
           );
         })}
         {!error && items && !rows.length && (

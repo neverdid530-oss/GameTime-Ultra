@@ -547,3 +547,14 @@ test("rename and restore keep original tracking key and metadata", () => {
  assert.deepEqual(JSON.parse(data.get("game:ABC")),original);
  assert.equal(data.size,1);
 });
+
+test("Silver Palace search distinguishes existing client and launcher, including aliases",()=>{
+ const samples=["SilverPalaceClient-Win64-Shipping.exe","SilverPalaceClient.exe"].map((exe,i)=>({exe,pids:[i],memory:2-i,cpu:0,path:"D:/Games/"+exe}));
+ const apps=samples.map(p=>({...p,title:p.exe,app:true,alias:"Custom "+p.pids[0]}))
+ const rows=processRows(samples,apps,"silver palace","All","memory",true)
+ assert.equal(rows.length,2)
+ assert.equal(rows[0].match,apps[0])
+ assert.equal(rows[1].match,apps[1])
+ assert.equal(processTitle(samples[0].exe),"Silver Palace")
+ assert.equal(processTitle(samples[1].exe),"Silver Palace launcher")
+})

@@ -21,9 +21,9 @@ jobs:
           name: GameTime-Ultra-Windows
           path: src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
-  publish-eclipse-330:
+  publish-eclipse-331:
     needs: desktop
-    if: github.event_name == 'push' && github.ref == 'refs/heads/eclipse-v3.2' && startsWith(github.event.head_commit.message, 'Release GameTime Ultra v3.3.0')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/eclipse-v3.2' && startsWith(github.event.head_commit.message, 'Release GameTime Ultra v3.3.1')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -41,9 +41,9 @@ jobs:
           files=(*.exe)
           test "${#files[@]}" = 1
           test -s "${files[0]}"
-          mv "${files[0]}" GameTime-Ultra-3.3.0-setup.exe
-          sha256sum GameTime-Ultra-3.3.0-setup.exe > SHA256SUMS.txt
-          gh release create v3.3.0 GameTime-Ultra-3.3.0-setup.exe SHA256SUMS.txt \
+          mv "${files[0]}" GameTime-Ultra-3.3.1-setup.exe
+          sha256sum GameTime-Ultra-3.3.1-setup.exe > SHA256SUMS.txt
+          gh release create v3.3.1 GameTime-Ultra-3.3.1-setup.exe SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "GameTime Ultra v3.3.0 · Moonrise" \
-            --notes "Seamless navigation, an illustrated Eclipse Player hub and a Game Card overlay with game artwork, session time, today's playtime and deaths. Choose Overlay → Game Card → Save profile. Windows x64 installer is unsigned. Back up your tracking database before upgrading."
+            --title "GameTime Ultra v3.3.1 · Moonrise" \
+            --notes "Click a checked App or Game in Processes or Add game to untrack it or change its category. Untracking preserves history. Silver Palace now recognizes the gameplay executable separately from the launcher. Existing entries stay under your control. Unsigned Windows x64 installer. Back up your database before upgrading."

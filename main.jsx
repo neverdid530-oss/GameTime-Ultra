@@ -249,15 +249,15 @@ function App() {
         : "Added to your library.",
     );
   }
-  async function pref(g, field, value) {
+  async function pref(g, field, value, keepOpen = false) {
     try {
       await invoke("preference", { title: g.title, field, value });
-      modal(null);
+      if (!keepOpen) modal(null);
       await load();
       if (field === "archived")
         toast(
           value
-            ? "Archived. Restore in Settings."
+            ? "Tracking stopped. History saved."
             : "Restored to your library.",
         );
       if (field === "app") toast(value ? "Tracked as an app under Processes." : "Moved to Games.");
@@ -408,7 +408,7 @@ function App() {
           <div>
             GameTime
             <small>
-              ULTRA <span>v3.3.0</span>
+              ULTRA <span>v3.3.1</span>
             </small>
           </div>
         </div>
