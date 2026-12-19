@@ -305,6 +305,7 @@ function App() {
       setHistory(title);
     },
     midnight,
+    paused,
     save,
     modal,
     toast,
@@ -414,7 +415,7 @@ function App() {
           <div>
             GameTime
             <small>
-              ULTRA <span>v3.3.4</span>
+              ULTRA <span>v3.3.5</span>
             </small>
           </div>
         </div>
@@ -581,12 +582,12 @@ function App() {
         />
       )}
       {popup?.type === "options" && (
-        <Options game={popup.game} controls={controls} />
+        <Options game={list.find(g=>g.title===popup.game.title) ?? popup.game} controls={controls} />
       )}
       {popup?.type === "edit" && (
         <Details
           controls={controls}
-          game={popup.game}
+          game={list.find(g=>g.title===popup.game.title) ?? popup.game}
           api={api}
           setApi={setApi}
           close={() => modal(null)}

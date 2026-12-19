@@ -35,6 +35,7 @@ struct Tracker {
     pending: std::collections::VecDeque<String>,
     paused: bool,
     detected: HashSet<String>,
+    clients: HashMap<String,String>,
     pin: Option<String>,
     warning: String,
     last: i64,
@@ -46,6 +47,8 @@ struct Game {
     exe: String,
     path: Option<String>,
     tracking_path: Option<String>,
+    matched_client: Option<String>,
+    automatic_client: Option<&'static str>,
     custom_tracking: bool,
     launcher: bool,
     favorite: bool,
@@ -78,6 +81,7 @@ impl Tracker {
             pending: Default::default(),
             paused: false,
             detected: HashSet::new(),
+            clients: HashMap::new(),
             pin: None,
             warning: String::new(),
             last: 0,
@@ -161,7 +165,10 @@ fn snapshot(t: &Tracker) -> ResultStr<Vec<Game>> {
         let filename = detection::basename(path.as_deref().unwrap_or(original.as_str()));
         let launcher = detection::is_launcher(filename);
         let exe = tracked.unwrap_or_else(|| filename.to_owned());
-        Ok(Game{live:t.detected.contains(&title),title,exe,path,tracking_path,custom_tracking,launcher,
+        let live=t.detected.contains(&title);
+        let matched_client=if live {t.clients.get(&title).cloned()} else {None};
+        let automatic_client=if launcher && !custom_tracking {detection::title_alias(&title)} else {None};
+        Ok(Game{live,matched_client,automatic_client,title,exe,path,tracking_path,custom_tracking,launcher,
             favorite:r.get(3)?,archived:r.get(4)?,app:r.get(5)?,deaths:r.get(6)?,
             active_seconds:None,sessions:Vec::new()})
     }).map_err(err)?.collect::<Result<Vec<_>,_>>().map_err(err)?;

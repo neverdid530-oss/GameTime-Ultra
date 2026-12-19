@@ -64,6 +64,11 @@ pub(crate) struct Candidate {
 fn folded(s: &str) -> String {
     s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
 }
+// Match complete installation folders, not arbitrary substrings in another game's path.
+fn wuwa_install(path:&str)->bool {
+    path.split(['/', '\\']).any(|part|matches!(folded(part).as_str(),
+        "wutheringwaves"|"wutheringwavesgame"|"wuwa"|"wuwagame"|"鸣潮"|"鳴潮"))
+}
 fn inspect(raw: &str, launched:bool) -> Option<Candidate> {
     let path = raw.trim_start_matches(r"\\?\").replace('/', r"\");
     let key = windows_path(&path);
@@ -136,7 +141,7 @@ fn inspect(raw: &str, launched:bool) -> Option<Candidate> {
         "Honkai Star Rail"
     } else if lower=="zenlesszonezero.exe" {
         "Zenless Zone Zero"
-    } else if key.replace(' ', "").contains("wutheringwaves") && lower=="client-win64-shipping.exe" {
+    } else if wuwa_install(&key) && lower=="client-win64-shipping.exe" {
         "Wuthering Waves"
     } else if let Some(f) = folder {
         f
@@ -150,7 +155,7 @@ fn inspect(raw: &str, launched:bool) -> Option<Candidate> {
         ("Silver Palace gameplay client".into(), true)
     } else if matches!(lower.as_str(),"yuanshen.exe"|"genshinimpact.exe"|"starrail.exe"|"zenlesszonezero.exe") && (vendor.is_some() || launched) {
         ("Launcher game executable".to_string(),true)
-    } else if lower=="client-win64-shipping.exe" && key.replace(' ', "").contains("wutheringwaves") {
+    } else if lower=="client-win64-shipping.exe" && wuwa_install(&key) {
         ("Wuthering Waves client".into(),true)
     } else if known.is_some() && (launched || engine.is_some() || store.is_some() ||
         dirs.iter().any(|d|folded(d)==folded(base))) {
@@ -178,21 +183,21 @@ fn inspect(raw: &str, launched:bool) -> Option<Candidate> {
 #[derive(Default)]
 pub(crate) struct Index {
     paths: HashSet<String>,
-    names: HashSet<String>,
-    wuwa: bool,
+    names: HashMap<String,String>,
+    wuwa: Option<String>,
     focus: Option<Candidate>,
     pub(crate) launcher_focused: bool,
 }
 impl Index {
     fn insert(&mut self, exe:&str, path:Option<&str>) {
-        self.names.insert(exe.to_ascii_lowercase());
+        self.names.insert(exe.to_ascii_lowercase(),exe.to_owned());
         if exe.eq_ignore_ascii_case("yuanshen.exe") {
-            self.names.insert("genshinimpact.exe".into());
+            self.names.entry("genshinimpact.exe".into()).or_insert_with(||exe.to_owned());
         }
         if let Some(p) = path {
             let key = windows_path(p);
-            if exe.eq_ignore_ascii_case("Client-Win64-Shipping.exe") && key.replace(' ',"").contains("wutheringwaves") {
-                self.wuwa = true;
+            if exe.eq_ignore_ascii_case("Client-Win64-Shipping.exe") && wuwa_install(&key) {
+                self.wuwa = Some(p.to_owned());
             }
             self.paths.insert(key);
         }
@@ -326,8 +331,10 @@ fn rules(db:&Connection)->ResultStr<Vec<Rule>>{
     rows.collect::<Result<_,_>>().map_err(err)
 }
 
-fn title_alias(title:&str)->Option<&'static str>{
+pub(crate) fn title_alias(title:&str)->Option<&'static str>{
     match folded(title).as_str() {
+        "arknightsendfield"|"endfield"=>Some("endfield.exe"),
+        "valorant"=>Some("valorant-win64-shipping.exe"),
         "silverpalace"=>Some("silverpalaceclient-win64-shipping.exe"),
         "wutheringwaves"|"wuwa"=>Some("client-win64-shipping.exe"),
         "genshinimpact"=>Some("genshinimpact.exe"),
@@ -345,30 +352,34 @@ impl Rule {
             title_alias(&self.title).map(String::from)
         } else {Some(self.exe.to_ascii_lowercase())}
     }
-    fn matches(&self,index:&Index)->bool{
-        // Most rules point to a concrete executable. Skip title resolution and allocation.
-        if self.explicit || self.app || !is_launcher(&self.exe) {
-            if let Some(p)=&self.path {return index.paths.contains(&windows_path(p))}
+    fn matched_client<'a>(&'a self,index:&'a Index)->Option<&'a str>{
+        let launcher = !self.app && is_launcher(&self.exe);
+        if launcher && self.explicit {return None}
+        if !launcher {
+            if let Some(p)=&self.path {
+                return index.paths.contains(&windows_path(p)).then_some(p.as_str())
+            }
         }
-        let Some(exe)=self.effective_name() else {return false};
-        if !self.explicit && !self.app && exe=="client-win64-shipping.exe" && title_alias(&self.title)==Some("client-win64-shipping.exe") {
-            return index.wuwa;
+        let exe=self.effective_name()?;
+        if !self.explicit && !self.app && exe=="client-win64-shipping.exe" &&
+            title_alias(&self.title)==Some("client-win64-shipping.exe") {
+            return index.wuwa.as_deref();
         }
-        index.names.contains(&exe)
+        index.names.get(&exe).map(String::as_str)
     }
     fn owns(&self,exe:&str,path:Option<&str>)->bool{
         if !self.app && !self.explicit && is_launcher(&self.exe) && exe.eq_ignore_ascii_case("yuanshen.exe") && title_alias(&self.title)==Some("genshinimpact.exe"){return true}
         if !self.exe.eq_ignore_ascii_case(exe) {
             if !self.app && !self.explicit && is_launcher(&self.exe) && title_alias(&self.title).is_some_and(|v|v.eq_ignore_ascii_case(exe)){
                 return !exe.eq_ignore_ascii_case("client-win64-shipping.exe") ||
-                    path.is_none_or(|p| windows_path(p).replace(' ',"").contains("wutheringwaves"))
+                    path.is_none_or(|p| wuwa_install(p))
             }
             return false
         }
         match (self.path.as_ref(),path) {
             (Some(a),Some(b))=>windows_path(a)==windows_path(b),
             (None,Some(p)) if !self.app && !self.explicit && exe.eq_ignore_ascii_case("client-win64-shipping.exe") && title_alias(&self.title)==Some("client-win64-shipping.exe")=>
-                windows_path(p).replace(' ',"").contains("wutheringwaves"),
+                wuwa_install(p),
             _=>true,
         }
     }
@@ -399,6 +410,7 @@ impl Tracker {
     pub(crate) fn scan(&mut self,now:i64,index:&Index)->ResultStr<()>{
         let list=rules(&self.db)?;
         let mut running=HashSet::new();
+        self.clients.clear();
         let mut known=false;
         // Confirm an interrupted first launch only while the exact executable is still present.
         // Weak matches must stay in front. A newly focused game always takes priority.
@@ -407,8 +419,12 @@ impl Tracker {
             .map(|(c,_)|c)).cloned();
         let focused=candidate.as_ref().map(|c|folded(&c.name));
         for rule in &list {
-            let matches=rule.matches(index);
-            if matches && !rule.archived { running.insert(rule.title.clone()); }
+            let client=rule.matched_client(index);
+            let matches=client.is_some();
+            if let Some(path)=client.filter(|_|!rule.archived) {
+                self.clients.entry(rule.title.clone()).or_insert_with(||path.to_owned());
+                running.insert(rule.title.clone());
+            }
             if let Some(c)=&candidate {
                 known |= matches && !rule.explicit && !rule.app && is_launcher(&rule.exe) && focused.as_deref()==Some(folded(&rule.title).as_str());
                 known |= rule.owns(&c.exe,Some(&c.path));
@@ -450,6 +466,7 @@ impl Tracker {
                             self.discovery.reviewing.insert(c.key.clone(),id);
                             if auto {
                                 self.approve(&c.key,label)?;
+                                self.clients.insert(label.to_owned(),c.path.clone());
                                 running.insert(label.to_owned());
                             }
                         }
@@ -606,6 +623,24 @@ mod tests {
             let candidate=inspect(path,true).unwrap();
             assert!(candidate.strong);
             assert_eq!(candidate.name,name);
+        }
+    }
+    #[test]
+    fn wuwa_launcher_and_unrelated_unreal_client_never_count(){
+        let mut t=tracker();
+        let launcher=r"C:\Program Files\Wuthering Waves\launcher.exe";
+        let other=r"D:\NotWutheringWaves\Client-Win64-Shipping.exe";
+        let game=r"D:\WuWa\Client\Binaries\Win64\Client-Win64-Shipping.exe";
+        t.db.execute("UPDATE games SET exe=?,path=? WHERE title='Wuthering Waves'",
+            params![windows_path(launcher),launcher]).unwrap();
+        for (n,paths) in [(1,vec![launcher,other]),(4,vec![launcher,game]),
+            (8,vec![game,launcher]),(12,vec![launcher,other])] {
+            t.scan(n,&scene(&paths)).unwrap();
+            let g=snapshot(&t).unwrap().into_iter().find(|g|g.title=="Wuthering Waves").unwrap();
+            assert_eq!(g.path.as_deref(),Some(launcher));
+            assert_eq!(g.live,n==4 || n==8);
+            assert_eq!(g.matched_client.as_deref(),g.live.then_some(game));
+            if n==12 {assert_eq!(g.sessions,[(4,8)]);}
         }
     }
     #[test]
@@ -786,7 +821,7 @@ fn focus_game(rules:Vec<Rule>)->ResultStr<()>{
     for (pid,p) in sys.processes(){
         let mut idx=Index::default();
         idx.insert(&p.name().to_string_lossy(),p.exe().and_then(Path::to_str));
-        if rules.iter().any(|rule|rule.matches(&idx)){pids.insert(pid.as_u32());}
+        if rules.iter().any(|rule|rule.matched_client(&idx).is_some()){pids.insert(pid.as_u32());}
     }
     // SAFETY: use Windows-provided HWND values and a writable PID slot. Bound
     // enumeration in case the Z-order changes while we walk the windows.

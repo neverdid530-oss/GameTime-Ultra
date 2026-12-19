@@ -22,3 +22,13 @@ export function renameTitle(storage, games, title, input) {
   else meta.alias = name;
   storage.setItem(key, JSON.stringify(meta));
 }
+
+export function timerLabel(game, paused) {
+  const target = game.custom_tracking || !game.launcher
+    ? game.tracking_path || game.exe
+    : game.automatic_client;
+  if (paused) return "Paused";
+  if (game.live && game.matched_client) return "Tracking · " + game.matched_client;
+  if (game.live) return "Detecting game process…";
+  return "Waiting for " + (target || "game client");
+}

@@ -1,4 +1,4 @@
-import { displayTitle } from "./titles.js";
+import { timerLabel, displayTitle } from "./titles.js";
 import React, { useState, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -441,12 +441,7 @@ export function Options({ game: g, controls }) {
             <>
               Play · {g.path || "No path linked"}
               <br />
-              Timer ·{" "}
-              {g.custom_tracking
-                ? g.tracking_path || g.exe
-                : g.launcher
-                  ? "Automatic game detection"
-                  : g.path || g.exe}
+              <span role="status">Timer · {timerLabel(g, controls.paused)}</span>
             </>
           )}
         </p>

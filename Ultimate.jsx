@@ -1,4 +1,4 @@
-import { displayTitle, savedTitle } from "./titles.js";
+import { timerLabel, displayTitle, savedTitle } from "./titles.js";
 import React, { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { breakdown, activity, hours, fonts } from "./ultimate.js";
@@ -353,7 +353,7 @@ export function About({ game: g, controls, info, setInfo, tab }) {
       {tab === "Files" && (
         <>
           <p>Launch · {g.path || g.exe}</p>
-          <p>Tracking · {g.tracking_path || g.exe}</p>
+          <p className="filePath" role="status">Timer · {timerLabel(g, controls.paused)}</p>
           {!g.app&&<section className="panel flow"><h3>Alternative game executables</h3>
           <p>Choose the actual game clients started by your launcher. Multiple clients count as one session. The launch file stays the same.</p>
           {extra.map(p=><div className="line wrap" key={p}>{p}{action("Remove",()=>manage("remove",p))}</div>)}
