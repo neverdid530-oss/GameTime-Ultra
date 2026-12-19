@@ -21,9 +21,9 @@ jobs:
           name: GameTime-Ultra-Windows
           path: src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
-  publish-eclipse-335:
+  publish-eclipse-336:
     needs: desktop
-    if: github.event_name == 'push' && github.ref == 'refs/heads/eclipse-v3.2' && startsWith(github.event.head_commit.message, 'Release GameTime Ultra v3.3.5')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/eclipse-v3.2' && startsWith(github.event.head_commit.message, 'Release GameTime Ultra v3.3.6')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -41,9 +41,9 @@ jobs:
           files=(*.exe)
           test "${#files[@]}" = 1
           test -s "${files[0]}"
-          mv "${files[0]}" GameTime-Ultra-3.3.5-setup.exe
-          sha256sum GameTime-Ultra-3.3.5-setup.exe > SHA256SUMS.txt
-          gh release create v3.3.5 GameTime-Ultra-3.3.5-setup.exe SHA256SUMS.txt \
+          mv "${files[0]}" GameTime-Ultra-3.3.6-setup.exe
+          sha256sum GameTime-Ultra-3.3.6-setup.exe > SHA256SUMS.txt
+          gh release create v3.3.6 GameTime-Ultra-3.3.6-setup.exe SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "GameTime Ultra v3.3.5 · Live process tracking" \
-            --notes "Live timer executable in game options and Files. Improved Wuthering Waves folder matching and launcher detection. Windows x64 installer is unsigned. Back up your database before upgrading."
+            --title "GameTime Ultra v3.3.6 · Automatic game detection" \
+            --notes "Automatic matching across game libraries using client, launcher and installation evidence. Conflicting matches go to review. View the live executable in game options. Windows x64 installer is unsigned. Back up your database before upgrading."

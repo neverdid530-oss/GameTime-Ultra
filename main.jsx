@@ -415,7 +415,7 @@ function App() {
           <div>
             GameTime
             <small>
-              ULTRA <span>v3.3.5</span>
+              ULTRA <span>v3.3.6</span>
             </small>
           </div>
         </div>

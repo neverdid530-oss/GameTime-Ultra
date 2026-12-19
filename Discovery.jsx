@@ -19,7 +19,7 @@ const modes = [
   [
     "auto",
     "Automatic",
-    "Recognized games go straight into Games. Other likely games wait for review.",
+    "GameTime learns matching game clients and keeps the original Play shortcut. Uncertain matches wait for review.",
   ],
   [
     "review",

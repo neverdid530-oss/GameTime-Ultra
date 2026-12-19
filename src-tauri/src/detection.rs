@@ -39,7 +39,7 @@ fn skip(name: &str, key: &str) -> bool {
     is_launcher(name) || [
         "helper","unins","crash","setup","installer","redist","prereq","update",
         "patcher","anti-cheat","anticheat","battleye","reporter","bootstrapper",
-        "overlay","webview","service","shipping-eac","easyanticheat","crashpad","cefhelper","webhelper","dxsetup","benchmarktool","cefsubprocess",
+        "overlay","webview","service","shipping-eac","easyanticheat","crashpad","cefhelper","webhelper","dxsetup","benchmarktool","diagnostic","uninstall","configurator","settings.exe","bugreport","crashpad_handler","splashscreen","webbrowser","supporttool","cefclient","cefsubprocess",
         "gametime-ultra","dedicatedserver","wallpaper32","wallpaper64",
     ].iter().any(|s| name.contains(*s))
     || matches!(name, "chrome.exe"|"msedge.exe"|"firefox.exe"|"brave.exe"|"opera.exe"|
@@ -59,6 +59,7 @@ pub(crate) struct Candidate {
     name: String,
     reason: String,
     strong: bool,
+    launched: bool,
 }
 
 fn folded(s: &str) -> String {
@@ -100,7 +101,7 @@ fn inspect(raw: &str, launched:bool) -> Option<Candidate> {
         store = Some(tag);
         if tag!="Games folder" {break;}
     }
-    let suffix = ["-win64-shipping","-wingdk-shipping","-win32-shipping"]
+    let suffix = ["-win64-shipping","-wingdk-shipping","-win32-shipping","-windows-shipping","-win64-release"]
         .into_iter().find(|s|stem.to_ascii_lowercase().ends_with(s));
     let base = suffix.map(|s| &stem[..stem.len()-s.len()]).unwrap_or(stem);
     let generic = matches!(base.to_ascii_lowercase().as_str(),"game"|"client"|"start"|"play"|"main"|"win64"|"app"|"windows");
@@ -168,6 +169,8 @@ fn inspect(raw: &str, launched:bool) -> Option<Candidate> {
         (engine.to_string(),true)
     } else if dir.is_some_and(|p|p.join("steam_api64.dll").is_file() || p.join("steam_api.dll").is_file()) {
         ("Steam runtime outside library".into(),false)
+    } else if dir.is_some_and(|p|p.join("renpy").is_dir() && p.join("game").is_dir()) {
+        ("Ren'Py game".into(),true)
     } else if known.is_some() {
         ("Possible game client".into(),false)
     } else if launched {
@@ -177,7 +180,7 @@ fn inspect(raw: &str, launched:bool) -> Option<Candidate> {
     } else {
         return None
     };
-    Some(Candidate {path,key,exe,name:title,reason,strong})
+    Some(Candidate {path,key,exe,name:title,reason,strong,launched})
 }
 
 #[derive(Default)]
@@ -385,6 +388,34 @@ impl Rule {
     }
 }
 
+// Resolve a launcher to an existing library title without a per-game alias.
+// A library root (Steam, Epic, etc.) on its own is never evidence of ownership.
+fn launcher_owner<'a>(rules:&'a [Rule], c:&Candidate)->(Option<&'a Rule>,bool) {
+    let dirs:Vec<_>=c.key.split('\\').skip(1).map(folded).collect();
+    let mut possible=None;
+    for r in rules {
+        if r.app || r.explicit || !is_launcher(&r.exe) {continue}
+        let title=folded(&r.title);
+        if title.len()<3 || matches!(title.as_str(),"bin"|"game"|"games"|"client"|"launcher"|
+            "common"|"steam"|"steamapps"|"epicgames"|"programfiles"|"win64"|"binaries"|"content") {continue}
+        let named_folder=dirs.iter().take(dirs.len().saturating_sub(1)).any(|part|part==&title);
+        let same_install=r.path.as_ref().is_some_and(|raw|{
+            let path=windows_path(raw);
+            let Some((root,_))=path.rsplit_once('\\') else {return false};
+            let folder=folded(basename(root));
+            if folder.len()<3 || matches!(folder.as_str(),"games"|"programfiles"|"programfilesx86"|
+                "steam"|"common"|"launcher"|"epicgames"|"steamapps"|"desktop"|"downloads"|"bin"|"users") {return false}
+            let dedicated=folded(r.exe.rsplit_once('.').map_or(r.exe.as_str(),|(stem,_)|stem)).replace("launcher","")==title;
+            c.key.strip_prefix(root).is_some_and(|rest|rest.starts_with('\\')) &&
+                (folder==title || (dedicated && c.launched))
+        });
+        if !same_install && !named_folder {continue}
+        if possible.is_some(){return (None,true)}
+        possible=Some(r);
+    }
+    (possible,false)
+}
+
 pub fn available(db:&Connection,title:&str,exe:&str,path:Option<&str>)->ResultStr<()> {
     if let Some(other)=rules(db)?.into_iter().find(|r| r.title!=title && r.owns(exe,path)) {
         return Err(format!("Already tracked by {}. Check the library or archive.",other.title));
@@ -451,15 +482,22 @@ impl Tracker {
                         [&c.key],|r|r.get(0)).optional().map_err(err)?;
                     if existing.is_none() || existing.as_deref()==Some("review") {
                         let guess=folded(&c.name);
-                        let same=list.iter().find(|r|folded(&r.title)==guess);
+                        let exact=list.iter().find(|r|folded(&r.title)==guess);
+                        let (owner,ambiguous)=launcher_owner(&list,c);
+                        let conflict=ambiguous || matches!((exact,owner),(Some(a),Some(b)) if a.title!=b.title);
+                        let same=exact.or(owner);
+                        let supported=c.strong || (owner.is_some() && c.launched);
+                        let reason=if conflict {"Multiple possible games. Check the client before approving."}
+                            else if owner.is_some() {"Game client in matching installation folder"}
+                            else {c.reason.as_str()};
                         let can_bind=same.is_some_and(|r|!r.app && !r.explicit && is_launcher(&r.exe));
-                        let auto=existing.is_none() && self.discovery.mode=="auto" && c.strong &&
+                        let auto=existing.is_none() && self.discovery.mode=="auto" && supported && !conflict &&
                             (same.is_none() || can_bind);
                         if same.is_none() || (can_bind && !same.is_some_and(|r|r.archived)) {
                             let label=same.map(|r|r.title.as_str()).unwrap_or(&c.name);
                             let tx=self.db.transaction().map_err(err)?;
                             tx.execute("INSERT INTO found_games(key,path,label,reason,state,seen) VALUES(?,?,?,?,'review',?)
-                              ON CONFLICT(key) DO UPDATE SET seen=excluded.seen",params![c.key,c.path,label,c.reason,now]).map_err(err)?;
+                              ON CONFLICT(key) DO UPDATE SET seen=excluded.seen",params![c.key,c.path,label,reason,now]).map_err(err)?;
                             tx.execute("INSERT INTO review_time(key,start,stop) VALUES(?,?,?)",params![c.key,start,now]).map_err(err)?;
                             let id=tx.last_insert_rowid();
                             tx.commit().map_err(err)?;
@@ -642,6 +680,44 @@ mod tests {
             assert_eq!(g.matched_client.as_deref(),g.live.then_some(game));
             if n==12 {assert_eq!(g.sessions,[(4,8)]);}
         }
+    }
+    #[test]
+    fn arbitrary_launcher_learns_unrelated_binary_name_and_reuses_path(){
+        let mut t=tracker();
+        let launcher=r"D:\Indie\Neon Trails\launcher.exe";
+        let client=r"D:\Indie\Neon Trails\Build\Binaries\Win64\Orchid-Win64-Shipping.exe";
+        t.db.execute("INSERT INTO games VALUES('Neon Trails',?,?)",params![windows_path(launcher),launcher]).unwrap();
+        for (n,paths) in [(1,vec![launcher]),(4,vec![client,launcher]),(6,vec![client]),(9,vec![launcher])] {
+            t.scan(n,&scene(&paths)).unwrap();
+        }
+        let mut t=Tracker::new(t.db).unwrap();
+        t.scan(15,&scene(&[launcher,client])).unwrap();
+        let games=snapshot(&t).unwrap();
+        assert!(!games.iter().any(|g|g.title=="Orchid"));
+        let g=games.iter().find(|g|g.title=="Neon Trails").unwrap();
+        assert_eq!(g.sessions,[(4,6)]);
+        assert_eq!(g.path.as_deref(),Some(launcher));
+        assert_eq!(g.matched_client.as_deref(),Some(client));
+    }
+    #[test]
+    fn ambiguous_client_waits_for_review(){
+        let mut t=tracker();
+        for name in ["Amber Valley","Cloud Tower"] {
+            let path=format!(r"D:\{}\launcher.exe",name);
+            t.db.execute("INSERT INTO games VALUES(?,?,?)",params![name,windows_path(&path),path]).unwrap();
+        }
+        let path=r"D:\Amber Valley\Cloud Tower\Star-Win64-Shipping.exe";
+        for n in [1,3] {t.scan(n,&scene(&[path])).unwrap();}
+        assert!(t.detected.is_empty());
+        assert_eq!(report(&t).unwrap().entries[0].state,"review");
+    }
+    #[test]
+    fn shared_launcher_does_not_adopt_unrelated_programs(){
+        let mut t=tracker();
+        let launcher=r"D:\Steam\steam.exe";
+        t.db.execute("INSERT INTO games VALUES('Amber Valley',?,?)",params![windows_path(launcher),launcher]).unwrap();
+        let candidate=inspect(r"D:\Steam\Random.exe",true).unwrap();
+        assert!(launcher_owner(&rules(&t.db).unwrap(),&candidate).0.is_none());
     }
     #[test]
     fn first_launch_is_backdated_and_survives_restart(){
