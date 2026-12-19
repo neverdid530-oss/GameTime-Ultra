@@ -118,8 +118,8 @@ export function Discovery({ controls, games, paused }) {
             <CircleHelp size={16} /> Playing through a launcher?
           </summary>
           <p>
-            Open your game normally. Leave the game window in front for about 8
-            seconds. GameTime looks for local game folders and engine files.
+            Open your game normally. Keep it in front for a few
+            seconds. Strong matches can finish detection after you switch windows. Uncertain matches go to review.
             Unknown executables without game clues can be added from Processes.
           </p>
           <p>

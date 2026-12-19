@@ -39,7 +39,7 @@ fn skip(name: &str, key: &str) -> bool {
     is_launcher(name) || [
         "helper","unins","crash","setup","installer","redist","prereq","update",
         "patcher","anti-cheat","anticheat","battleye","reporter","bootstrapper",
-        "overlay","webview","service","shipping-eac","easyanticheat","cefsubprocess",
+        "overlay","webview","service","shipping-eac","easyanticheat","crashpad","cefhelper","webhelper","dxsetup","benchmarktool","cefsubprocess",
         "gametime-ultra","dedicatedserver","wallpaper32","wallpaper64",
     ].iter().any(|s| name.contains(*s))
     || matches!(name, "chrome.exe"|"msedge.exe"|"firefox.exe"|"brave.exe"|"opera.exe"|
@@ -88,7 +88,7 @@ fn inspect(raw: &str, launched:bool) -> Option<Candidate> {
             "ea games"|"origin games" => "EA",
             "riot games" => "Riot",
             "games" if i>0 && dirs[i-1].eq_ignore_ascii_case("Ubisoft Game Launcher") => "Ubisoft",
-            "games"|"my games"|"pc games"|"steamlibrary" => "Games folder",
+            "games"|"my games"|"pc games"|"steamlibrary"|"game library"|"pcgames"|"gamepass"|"videogames"|"video games" => "Games folder",
             _ => continue
         };
         if i+2 < dirs.len() { folder = Some(dirs[i+1]); }
@@ -100,16 +100,35 @@ fn inspect(raw: &str, launched:bool) -> Option<Candidate> {
     let base = suffix.map(|s| &stem[..stem.len()-s.len()]).unwrap_or(stem);
     let generic = matches!(base.to_ascii_lowercase().as_str(),"game"|"client"|"start"|"play"|"main"|"win64"|"app"|"windows");
     let dir = Path::new(&path).parent();
+    // A packaged Unreal project often starts a small bootstrap executable first.
+    if suffix.is_none() && dir.is_some_and(|p| {
+        let bin=p.join(stem).join("Binaries").join("Win64");
+        bin.join(format!("{stem}-Win64-Shipping.exe")).is_file()
+    }) {return None}
     let engine = if suffix.is_some() {
         Some("Unreal Engine")
     } else if dir.is_some_and(|p|p.join("UnityPlayer.dll").is_file() && p.join(format!("{stem}_Data")).is_dir()) {
         Some("Unity")
     } else if dir.is_some_and(|p|p.join(format!("{stem}.pck")).is_file()) {
         Some("Godot")
+    } else if key.contains(r"\binaries\win64\") &&
+        dir.is_some_and(|p|p.join("../../Content/Paks").is_dir()) {
+        Some("Unreal Engine")
+    } else if dir.is_some_and(|p|p.join("data.win").is_file() && p.join("options.ini").is_file()) {
+        Some("GameMaker")
     } else { None };
     let vendor = dirs.iter().skip(1).find(|d| matches!(d.to_ascii_lowercase().as_str(),
         "kuro games"|"kurogames"|"hoyoplay"|"hoyoverse"|"mihoyo"|"battle.net"|"rockstar games"|"ubisoft"));
-    let title = if lower=="silverpalaceclient-win64-shipping.exe" {
+    let known = match lower.as_str() {
+        "endfield.exe" => Some("Arknights Endfield"),
+        "aniimo-win64-shipping.exe" | "aniimoclient-win64-shipping.exe" => Some("Aniimo"),
+        "rdr2.exe" => Some("Red Dead Redemption 2"),
+        "cyberpunk2077.exe" => Some("Cyberpunk 2077"),
+        "eldenring.exe" => Some("Elden Ring"),
+        "valorant-win64-shipping.exe" => Some("VALORANT"),
+        _ => None,
+    };
+    let title = if let Some(name)=known {name} else if lower=="silverpalaceclient-win64-shipping.exe" {
         "Silver Palace"
     } else if lower=="genshinimpact.exe" || lower=="yuanshen.exe" {
         "Genshin Impact"
@@ -133,12 +152,19 @@ fn inspect(raw: &str, launched:bool) -> Option<Candidate> {
         ("Launcher game executable".to_string(),true)
     } else if lower=="client-win64-shipping.exe" && key.replace(' ', "").contains("wutheringwaves") {
         ("Wuthering Waves client".into(),true)
+    } else if known.is_some() && (launched || engine.is_some() || store.is_some() ||
+        dirs.iter().any(|d|folded(d)==folded(base))) {
+        ("Recognized game client".into(),true)
     } else if let Some(tag) = store {
         let confident = (tag!="Games folder" && folder.is_some()) || engine.is_some() ||
             folder.is_some_and(|f| folded(f)==folded(base) && !generic);
         (tag.to_string(),confident)
     } else if let Some(engine) = engine {
         (engine.to_string(),true)
+    } else if dir.is_some_and(|p|p.join("steam_api64.dll").is_file() || p.join("steam_api.dll").is_file()) {
+        ("Steam runtime outside library".into(),false)
+    } else if known.is_some() {
+        ("Possible game client".into(),false)
     } else if launched {
         ("Started by a launcher".into(),false)
     } else if vendor.is_some() || key.contains(r"\binaries\win64\") {
@@ -155,6 +181,7 @@ pub(crate) struct Index {
     names: HashSet<String>,
     wuwa: bool,
     focus: Option<Candidate>,
+    pub(crate) launcher_focused: bool,
 }
 impl Index {
     fn insert(&mut self, exe:&str, path:Option<&str>) {
@@ -213,6 +240,7 @@ impl Scanner {
             if !name.to_ascii_lowercase().ends_with(".exe") {continue}
             index.insert(name,path);
             if foreground!=0 && pid.as_u32()==foreground {
+                index.launcher_focused=is_launcher(name);
                 if let Some(p) = path {
                     let start=process.start_time();
                     if !self.last.as_ref().is_some_and(|v|v.0==foreground && v.1==start && v.2==p) {
@@ -245,7 +273,7 @@ impl Scanner {
 #[derive(Default)]
 pub(crate) struct Discovery {
     pub mode:String,
-    probe:Option<(String,i64)>,
+    probe:Option<(Candidate,i64)>,
     reviewing:HashMap<String,i64>,
 }
 impl Discovery {
@@ -270,7 +298,7 @@ impl Discovery {
     pub(crate) fn stop_review(&mut self, path: &str) {
         let key = windows_path(path);
         self.reviewing.remove(&key);
-        if self.probe.as_ref().is_some_and(|(p, _)| *p == key) {
+        if self.probe.as_ref().is_some_and(|(p, _)| p.key == key) {
             self.probe = None;
         }
     }
@@ -372,11 +400,16 @@ impl Tracker {
         let list=rules(&self.db)?;
         let mut running=HashSet::new();
         let mut known=false;
-        let focused=index.focus.as_ref().map(|c|folded(&c.name));
+        // Confirm an interrupted first launch only while the exact executable is still present.
+        // Weak matches must stay in front. A newly focused game always takes priority.
+        let candidate=index.focus.as_ref().or_else(||self.discovery.probe.as_ref()
+            .filter(|(c,start)|c.strong && (0..=5).contains(&(now-*start)) && index.paths.contains(&c.key))
+            .map(|(c,_)|c)).cloned();
+        let focused=candidate.as_ref().map(|c|folded(&c.name));
         for rule in &list {
             let matches=rule.matches(index);
             if matches && !rule.archived { running.insert(rule.title.clone()); }
-            if let Some(c)=&index.focus {
+            if let Some(c)=&candidate {
                 known |= matches && !rule.explicit && !rule.app && is_launcher(&rule.exe) && focused.as_deref()==Some(folded(&rule.title).as_str());
                 known |= rule.owns(&c.exe,Some(&c.path));
             }
@@ -391,11 +424,11 @@ impl Tracker {
                 self.db.execute("UPDATE review_time SET stop=? WHERE id=?",params![now,id]).map_err(err)?;
             }
             let previous=self.discovery.probe.take();
-            if let Some(c)=index.focus.as_ref().filter(|c|!known && !self.discovery.reviewing.contains_key(&c.key)) {
+            if let Some(c)=candidate.as_ref().filter(|c|!known && !self.discovery.reviewing.contains_key(&c.key)) {
                 // A splash screen or a brief focus change never creates a library entry.
-                if let Some((_,start))=previous.filter(|(key,_)|key==&c.key && continuous) {
+                if let Some((_,start))=previous.filter(|(prior,_)|prior.key==c.key && continuous) {
                     if now-start<1 {
-                        self.discovery.probe=Some((c.key.clone(),start));
+                        self.discovery.probe=Some((c.clone(),start));
                         return self.tick(now,running)
                     }
                     let existing:Option<String>=self.db.query_row("SELECT state FROM found_games WHERE key=?",
@@ -421,7 +454,7 @@ impl Tracker {
                             }
                         }
                     }
-                } else { self.discovery.probe=Some((c.key.clone(),now)); }
+                } else { self.discovery.probe=Some((c.clone(),now)); }
             }
         }
         self.tick(now,running)
@@ -550,6 +583,30 @@ mod tests {
         let after=after.iter().find(|g|g.title=="Silver Palace").unwrap();
         assert!(after.archived && !after.live);
         assert_eq!(after.sessions,before.sessions);
+    }
+    #[test]
+    fn switching_focus_after_launch_keeps_strong_matches_only(){
+        let mut t=tracker();
+        let desktop=r"C:\Windows\explorer.exe";
+        t.scan(10,&scene(&[FIRST])).unwrap();
+        t.scan(12,&scene(&[desktop,FIRST])).unwrap();
+        assert!(t.detected.contains("New World"));
+        let weak=r"D:\Games\Other\bin\mystery.exe";
+        t.scan(14,&scene(&[weak])).unwrap();
+        t.scan(16,&scene(&[desktop,weak])).unwrap();
+        t.scan(18,&scene(&[SECOND])).unwrap();
+        t.scan(20,&scene(&[desktop])).unwrap();
+        assert_eq!(report(&t).unwrap().entries.len(),1);
+    }
+    #[test]
+    fn game_clients_and_custom_folders(){
+        for (path,name) in [(r"D:\Portable\AniimoClient-Win64-Shipping.exe","Aniimo"),
+            (r"D:\PCGames\Space Quest\SpaceQuest.exe","Space Quest"),
+            (r"D:\Standalone\Endfield.exe","Arknights Endfield")] {
+            let candidate=inspect(path,true).unwrap();
+            assert!(candidate.strong);
+            assert_eq!(candidate.name,name);
+        }
     }
     #[test]
     fn first_launch_is_backdated_and_survives_restart(){

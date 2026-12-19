@@ -345,7 +345,7 @@ fn main() {
                         }
                     }
                     std::thread::sleep(Duration::from_millis(450));
-                    std::thread::park_timeout(Duration::from_millis(if quick {1050} else {3550}));
+                    std::thread::park_timeout(Duration::from_millis(if quick {1050} else if index.launcher_focused {1550} else {3550}));
                 }
             });
             Ok(())
