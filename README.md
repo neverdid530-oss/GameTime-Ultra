@@ -1,10 +1,14 @@
-# GameTime Ultra • v3.2.1 Eclipse
+# GameTime Ultra • v3.3.0 Eclipse
 
 Windows x64 playtime tracker built with React, Tauri 2, Rust and bundled SQLite.
 
 ## Install or upgrade
 
 Close GameTime, back up `%APPDATA%\app.gametime.ultra\playtime.sqlite3` and run the x64 setup EXE. The unsigned installer targets Windows 10/11 with WebView2. Version 3.0 reuses the existing database, preferences and artwork. Leave GameTime open or minimized while playing. Closing stops tracking unless Close to system tray is enabled. Use the tray menu to quit before installing.
+
+## Moonrise
+- Player hub uses a moonlit landscape in Eclipse when no custom wallpaper is set. Flat tabs and dividers run through the app.
+- Overlay → Game Card → Save profile enables artwork, session time, daily time and deaths. Toggle overlay from the sidebar. Existing profiles are preserved. Game image can also be enabled on other presets.
 
 ## Eclipse
 - Choose Appearance → Eclipse for the new look. Upgrades keep your existing theme and tracking database.

@@ -2,6 +2,7 @@ import { displayTitle } from "./titles.js";
 import React, { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
+  Gamepad2, CircleCheck, Layers, Clock3, Pencil,
   Sparkles,
   BookOpen,
   History,
@@ -631,14 +632,10 @@ function Profile({ games, s, now, change, go, pick }) {
   return (
     <>
       <section className="panel vHero">
-        {top && (
-          <div className="cpBack">
-            <Art game={top} />
-          </div>
-        )}
+
         <div className="vEmblem">
           <Kitty color={s.catColor} />
-          <b>LV {model.level}</b>
+
         </div>
         <div className="vName">
           <small>
@@ -654,6 +651,7 @@ function Profile({ games, s, now, change, go, pick }) {
           ) : (
             <h2>{s.player || "Player One"}</h2>
           )}
+          <b className="levelLabel">LV {model.level}</b>
           <progress value={model.xp % 500} max={500} />
           <div className="line wrap">
             <b>{model.xp.toLocaleString()} XP</b>
@@ -664,7 +662,7 @@ function Profile({ games, s, now, change, go, pick }) {
           </div>
         </div>
         <button onClick={() => toggle(!edit)}>
-          {edit ? "Done" : "Edit profile"}
+          <Pencil size={16}/> {edit ? "Done" : "Edit profile"}
         </button>
       </section>
       {edit && (
@@ -689,12 +687,13 @@ function Profile({ games, s, now, change, go, pick }) {
       {s.widgetStats !== false && (
         <div className="cpMetrics">
           {[
-            ["Games played", model.played],
-            ["Completed", model.finished],
-            ["Sessions", model.sessions],
-            ["Average session", playtime(model.average)],
-          ].map(([t, v]) => (
+            ["Games played", model.played, Gamepad2],
+            ["Completed", model.finished, CircleCheck],
+            ["Sessions", model.sessions, Layers],
+            ["Average session", playtime(model.average), Clock3],
+           ].map(([t, v, Icon]) => (
             <div key={t}>
+              <Icon size={32} strokeWidth={1.5}/>
               <small>{t}</small>
               <strong>{v}</strong>
             </div>
@@ -773,7 +772,7 @@ export function PlayerHub(props) {
     Backups: Backup,
   }[tab];
   return (
-    <div className="companion vHub">
+    <div className="companion vHub" data-tab={tab}>
       <div className="line wrap vTabs">
         {tabs.map(([t, I]) => (
           <button key={t} aria-pressed={t === tab} onClick={() => pick(t)}>

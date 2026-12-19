@@ -1,3 +1,4 @@
+import { GameImage } from "./GameImage";
 import { displayTitle, savedTitle } from "./titles.js";
 import {nextEvent} from "./planner";
 import React, { useState, useEffect } from "react";
@@ -10,6 +11,7 @@ const styles = [
   "Neko Cloud",
   "Glass",
   "Performance",
+  "Game Card",
 ];
 const fields = [
   "Title",
@@ -22,14 +24,18 @@ const fields = [
   "GPU",
   "FPS",
   "Schedule",
+  "Today",
 ];
 function preset(i) {
   return {
     style: i,
+    artwork: i === 5,
+    format: "Cover",
+    imageSize: 74,
     font: i === 4 ? "Consolas" : "Nunito",
     size: 16,
-    opacity: [78, 92, 96, 58, 94][i],
-    color: ["#ffdc81", "#ff98da", "#6936a1", "#aefaff", "#73f8cc"][i],
+    opacity: [78, 92, 96, 58, 94, 88][i],
+    color: ["#ffdc81", "#ff98da", "#6936a1", "#aefaff", "#73f8cc", "#dbadff"][i],
     order: fields,
     widgets: [
       [1, 3],
@@ -37,6 +43,7 @@ function preset(i) {
       [0, 1, 2, 3, 6],
       [0, 1, 3, 4],
       [0, 1, 3, 5, 7, 8],
+      [0, 1, 3, 10],
     ][i].map((n) => fields[n]),
   };
 }
@@ -46,11 +53,11 @@ function profile(title) {
       localStorage.getItem("hud:" + title) ||
         localStorage.getItem("hud:") ||
         "null",
-    ) || preset(1)
+    ) || preset(5)
   );
   return {...p,order:[...new Set([...p.order,...fields])]};
 }
-function Card({ p, name, n, session, total, drag }) {
+function Card({ p, name, n, session, total, today, live, drag }) {
   const [meter, set] = useState(null);
   const stats = p.widgets.some((x) => ["GPU", "FPS", "CPU / RAM"].includes(x));
   useEffect(() => {
@@ -75,6 +82,7 @@ function Card({ p, name, n, session, total, drag }) {
         {hours(session)} {session % 60}s
       </>
     ),
+    Today: "Today · " + hours(today),
     Total: "Σ " + hours(total),
     Deaths: (
       <>
@@ -99,7 +107,7 @@ function Card({ p, name, n, session, total, drag }) {
   };
   return (
     <div
-      className={"uHud h" + p.style}
+      className={"uHud h" + p.style + (p.artwork ? " withImage" : "")}
       style={{
         fontFamily: p.font + ", sans-serif",
         fontSize: p.size,
@@ -110,6 +118,8 @@ function Card({ p, name, n, session, total, drag }) {
         if (!e.button && !p.lock) drag?.();
       }}
     >
+      {p.artwork && <GameImage key={name} name={name} format={p.format||"Cover"} size={p.imageSize||74}/>}
+      <div className="hudValues" data-live={live}>
       {p.order
         .filter((k) => p.widgets.includes(k))
         .map((k) => (
@@ -117,6 +127,7 @@ function Card({ p, name, n, session, total, drag }) {
             {values[k]}
           </span>
         ))}
+      </div>
     </div>
   );
 }
@@ -136,6 +147,12 @@ export function Studio({ overlay, hud, games = [], ...data }) {
     if (overlay) hud(native.pass ? "pass" : "interactive");
   }, [overlay, native.pass]);
   if (overlay) return <Card {...data} p={native} drag={() => hud("drag")} />;
+  const sample = games.find(g=>g.title===title) || games.find(g=>g.title===data.name) || games[0];
+  const preview = sample && sample.title!==data.name ? {
+    name:sample.title, n:sample.deaths||0, session:sample.active_seconds||0,
+    total:sample.elapsed, live:sample.live,
+    today:sample.sessions.reduce((sum,[a,b])=>sum+Math.max(0,b-Math.max(a,new Date().setHours(0,0,0,0)/1000)),0)
+  } : data;
   function patch(entry) {
     set({ ...p, ...entry });
     msg("");
@@ -143,7 +160,7 @@ export function Studio({ overlay, hud, games = [], ...data }) {
   function save() {
     try {
       localStorage.setItem("hud:" + title, JSON.stringify(p));
-      msg("Saved · " + (title || "Default"));
+      msg("Saved · " + (savedTitle(title) || "Default"));
     } catch {
       msg("Storage full");
     }
@@ -169,18 +186,28 @@ export function Studio({ overlay, hud, games = [], ...data }) {
         </select>
       </div>
       <div className="hudScene">
-        <Card {...data} name={title || data.name} p={p} />
+        <Card {...preview} p={p} />
       </div>
       <div className="line wrap">
         {styles.map((label, i) => (
           <button
             key={label}
             aria-pressed={i === p.style}
-            onClick={() => patch(preset(i))}
+            onClick={() => patch({...preset(i),lock:p.lock,pass:p.pass})}
           >
             {label}
           </button>
         ))}
+      </div>
+      <div className="line wrap">
+        <label><input type="checkbox" checked={!!p.artwork} onChange={e=>patch({artwork:e.target.checked})}/> Game image</label>
+        {p.artwork && <>
+          <select aria-label="Game image format" value={p.format||"Cover"} onChange={e=>patch({format:e.target.value})}>
+            <option>Cover</option><option>Icon</option>
+          </select>
+          <label>Image width · {p.imageSize||74}px <input type="range" min="36" max="84" value={p.imageSize||74} onChange={e=>patch({imageSize:+e.target.value})}/></label>
+          <small>Uses library artwork, then the executable icon when available.</small>
+        </>}
       </div>
       <div className="line wrap">
         {p.order.map((k, i) => (

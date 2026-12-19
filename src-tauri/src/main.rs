@@ -3,6 +3,7 @@ mod detection;
 mod desktop;
 mod vault;
 mod features;
+mod game_icon;
 mod performance;
 mod launchers;
 mod library;
@@ -369,7 +370,7 @@ fn main() {
             library::pause_tracking,
             library::launch,
             features::keys,
-            detection::extra_paths,detection::return_game, features::metadata, features::steam_details, features::discover_feed, features::usage, performance::capture, features::reference, features::counter,
+            detection::extra_paths,detection::return_game, features::metadata, features::steam_details, features::discover_feed, features::usage, performance::capture, features::reference, features::counter, game_icon::game_icon,
             features::hud,
             features::artwork,
             features::lookup

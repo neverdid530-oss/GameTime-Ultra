@@ -31,7 +31,7 @@ export function enrich(g) {
   };
 }
 export function Counter({ games, overlay = false, showControls }) {
-  const [[name, n, warning, live, session = 0, total = 0], set] = useState([
+  const [[name, n, warning, live, session = 0, total = 0, today = 0], set] = useState([
       "",
       0,
     ]),
@@ -84,7 +84,7 @@ export function Counter({ games, overlay = false, showControls }) {
     }
   }, [games, pin, overlay]);
   const studio = (
-    <Studio {...{ overlay, hud, games, name, n, session, total }} />
+    <Studio {...{ overlay, hud, games, name, n, session, total, today, live }} />
   );
   if (overlay) return studio;
   if (!showControls) return null;

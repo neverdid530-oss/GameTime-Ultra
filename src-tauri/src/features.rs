@@ -32,7 +32,7 @@ pub fn counter(
     state: State<Mutex<Tracker>>,
     pin: Option<String>,
     delta: i32,
-) -> ResultStr<(String, i64, String, bool, i64, i64)> {
+) -> ResultStr<(String, i64, String, bool, i64, i64, i64)> {
     let mut t = state.lock().map_err(err)?;
     if let Some(v) = pin {
         t.warning.clear();
@@ -50,10 +50,12 @@ pub fn counter(
         )
         .map_err(err)?;
     let live = t.detected.contains(&title);
-    let (session,total):(i64,i64)=t.db.query_row(
-        "SELECT coalesce(max(CASE WHEN id=? THEN stop-start END),0),coalesce(sum(stop-start),0) FROM sessions WHERE title=?",
-        params![t.live.get(&title).copied(),&title],|r|Ok((r.get(0)?,r.get(1)?))).map_err(err)?;
-    Ok((title, n, t.warning.clone(), live,session,total))
+    let (session,total,today):(i64,i64,i64)=t.db.query_row(
+        "SELECT coalesce(max(CASE WHEN id=? THEN stop-start END),0),coalesce(sum(stop-start),0),
+         coalesce(sum(max(0,stop-max(start,unixepoch('now','localtime','start of day','utc')))),0)
+         FROM sessions WHERE title=?",
+        params![t.live.get(&title).copied(),&title],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).map_err(err)?;
+    Ok((title, n, t.warning.clone(), live,session,total,today))
 }
 #[tauri::command]
 pub fn keys(app: tauri::AppHandle, pair: String) -> ResultStr<()> {

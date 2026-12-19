@@ -47,6 +47,7 @@ import { Contact } from "lucide-react";
 import "./profile.css";
 import { Discover, Welcome } from "./Eclipse";
 import "./eclipse.css";
+import "./seamless.css";
 const sections = [
   ["Overview", LayoutDashboard],
   ["Player hub", Contact],
@@ -407,7 +408,7 @@ function App() {
           <div>
             GameTime
             <small>
-              ULTRA <span>v3.2.1</span>
+              ULTRA <span>v3.3.0</span>
             </small>
           </div>
         </div>
