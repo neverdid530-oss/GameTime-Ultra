@@ -529,6 +529,7 @@ mod tests {
     #[test]
     fn silver_palace_tracks_client_only_and_respects_untrack(){
         let mut t=tracker();
+        let initial=snapshot(&t).unwrap().len();
         let stub=r"D:\Games\Silver Palace\SilverPalaceClient.exe";
         let client=r"D:\Games\Silver Palace\Binaries\Win64\SilverPalaceClient-Win64-Shipping.exe";
         assert!(inspect(stub,true).is_none());
@@ -536,16 +537,18 @@ mod tests {
         t.scan(14,&scene(&[client,stub])).unwrap();
         t.scan(18,&scene(&[stub])).unwrap();
         let before=snapshot(&t).unwrap();
-        assert_eq!(before.len(),1);
-        assert_eq!(before[0].title,"Silver Palace");
-        assert!(!before[0].app && !before[0].live);
+        assert_eq!(before.len(),initial+1);
+        let before=before.iter().find(|g|g.title=="Silver Palace").unwrap();
+        assert_eq!(before.sessions,[(10,18)]);
+        assert!(!before.app && !before.live);
         t.db.execute("INSERT INTO preferences(title,archived) VALUES('Silver Palace',1) ON CONFLICT(title) DO UPDATE SET archived=1",[]).unwrap();
         t.scan(22,&scene(&[client,stub])).unwrap();
         t.scan(26,&scene(&[client,stub])).unwrap();
         let after=snapshot(&t).unwrap();
-        assert_eq!(after.len(),1);
-        assert!(after[0].archived && !after[0].live);
-        assert_eq!(after[0].sessions,before[0].sessions);
+        assert_eq!(after.len(),initial+1);
+        let after=after.iter().find(|g|g.title=="Silver Palace").unwrap();
+        assert!(after.archived && !after.live);
+        assert_eq!(after.sessions,before.sessions);
     }
     #[test]
     fn first_launch_is_backdated_and_survives_restart(){
