@@ -41,7 +41,9 @@ pub fn save_program(
     }
     let (exe, path) = program(&value)?;
     let mut t = state.lock().map_err(err)?;
-    if !detection::is_launcher(&exe) || app_kind {
+    if detection::is_launcher(&exe) {
+        if app_kind {return Err("Launchers are excluded from timers. Select the running game client instead.".into())}
+    } else {
         detection::available(&t.db,name,&exe,path.as_deref())?;
     }
     let tx = t.db.transaction().map_err(err)?;

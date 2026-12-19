@@ -28,8 +28,12 @@ pub(crate) fn basename(path: &str) -> &str {
 }
 
 pub(crate) fn is_launcher(name: &str) -> bool {
-    let lower = name.to_lowercase();
+    let lower = basename(name).to_lowercase();
     lower == "silverpalaceclient.exe" || lower.contains("launcher") || matches!(lower.as_str(),
+        "launch.exe" | "bootstrapper.exe" | "start_protected_game.exe" |
+        "riotclientux.exe" | "riotclientuxrender.exe" | "steamwebhelper.exe" |
+        "epicwebhelper.exe" | "ealauncher.exe" | "origin.exe" | "originwebhelperservice.exe" |
+        "ubisoftconnectwebcore.exe" | "galaxyclienthelper.exe" | "battle.net helper.exe" |
         "steam.exe" | "hoyoplay.exe" | "battle.net.exe" | "riotclientservices.exe" |
         "eadesktop.exe" | "ubisoftconnect.exe" | "galaxyclient.exe" | "playnite.desktopapp.exe" |
         "xboxpcapp.exe" | "rockstargameslauncher.exe" | "upc.exe")
@@ -193,6 +197,8 @@ pub(crate) struct Index {
 }
 impl Index {
     fn insert(&mut self, exe:&str, path:Option<&str>) {
+        // Keep launchers for ancestry and Play, never for timekeeping, including legacy app rows.
+        if is_launcher(exe) || path.is_some_and(|p|is_launcher(basename(p))) {return}
         self.names.insert(exe.to_ascii_lowercase(),exe.to_owned());
         if exe.eq_ignore_ascii_case("yuanshen.exe") {
             self.names.entry("genshinimpact.exe".into()).or_insert_with(||exe.to_owned());
@@ -356,8 +362,8 @@ impl Rule {
         } else {Some(self.exe.to_ascii_lowercase())}
     }
     fn matched_client<'a>(&'a self,index:&'a Index)->Option<&'a str>{
-        let launcher = !self.app && is_launcher(&self.exe);
-        if launcher && self.explicit {return None}
+        let launcher = is_launcher(&self.exe);
+        if launcher && (self.app || self.explicit) {return None}
         if !launcher {
             if let Some(p)=&self.path {
                 return index.paths.contains(&windows_path(p)).then_some(p.as_str())
@@ -424,7 +430,7 @@ pub fn available(db:&Connection,title:&str,exe:&str,path:Option<&str>)->ResultSt
 }
 
 pub fn set_override(t:&mut Tracker,title:&str,exe:&str,path:Option<&str>)->ResultStr<()> {
-    if is_launcher(exe){return Err("Choose the actual game process after opening the launcher.".into())}
+    if is_launcher(exe) || path.is_some_and(|p|is_launcher(basename(p))){return Err("Choose the actual game process after opening the launcher.".into())}
     available(&t.db,title,exe,path)?;
     t.db.execute("INSERT INTO tracking_override(title,exe,path) VALUES(?,?,?)
       ON CONFLICT(title) DO UPDATE SET exe=excluded.exe,path=excluded.path",params![title,exe,path]).map_err(err)?;
@@ -718,6 +724,37 @@ mod tests {
         t.db.execute("INSERT INTO games VALUES('Amber Valley',?,?)",params![windows_path(launcher),launcher]).unwrap();
         let candidate=inspect(r"D:\Steam\Random.exe",true).unwrap();
         assert!(launcher_owner(&rules(&t.db).unwrap(),&candidate).0.is_none());
+    }
+    #[test]
+    fn launcher_only_never_ticks_even_for_legacy_app_and_extra_paths(){
+        let mut t=tracker();
+        let stub=r"C:\Program Files\SilverPalaceLauncherGlobal\SilverPalaceClient.exe";
+        let launcher=r"C:\Program Files\SilverPalaceLauncherGlobal\launcher.exe";
+        let real=r"C:\Program Files\SilverPalaceLauncherGlobal\Silver Palace\SilverPalace\Binaries\Win64\SilverPalaceClient-Win64-Shipping.exe";
+        t.db.execute("INSERT INTO games VALUES('Old stub',?,?)",params![windows_path(stub),stub]).unwrap();
+        t.db.execute("INSERT INTO preferences(title,app) VALUES('Old stub',1)",[]).unwrap();
+        t.db.execute("INSERT INTO sessions(title,start,stop) VALUES('Old stub',1,5)",[]).unwrap();
+        t.db.execute("INSERT INTO games VALUES('Silver Palace',?,?)",params![windows_path(real),real]).unwrap();
+        t.db.execute("INSERT INTO extra_games VALUES(?,'Silver Palace','launcher.exe')",[launcher]).unwrap();
+        for (n,paths) in [(10,vec![stub,launcher]),(14,vec![stub,launcher]),
+            (18,vec![launcher,real,stub]),(24,vec![stub,real]),(28,vec![stub,launcher]),(32,vec![launcher])] {
+            t.scan(n,&scene(&paths)).unwrap();
+            assert_eq!(t.detected.len(),if n==18 || n==24 {1} else {0});
+        }
+        let games=snapshot(&t).unwrap();
+        assert_eq!(games.iter().find(|g|g.title=="Old stub").unwrap().sessions,[(1,5)]);
+        assert_eq!(games.iter().find(|g|g.title=="Silver Palace").unwrap().sessions,[(18,24)]);
+    }
+
+    #[test]
+    fn store_and_helper_processes_do_not_start_game_timers(){
+        let mut index=Index::default();
+        for name in ["Steam.exe","HoYoPlay.exe","EpicGamesLauncher.exe","EpicWebHelper.exe",
+            "launch.exe","RiotClientServices.exe","SilverPalaceClient.exe","start_protected_game.exe"] {
+            index.insert(name,None);
+        }
+        assert!(index.names.is_empty());
+        assert!(!is_launcher(r"D:\MyLauncher\RealGame.exe"));
     }
     #[test]
     fn first_launch_is_backdated_and_survives_restart(){

@@ -30,5 +30,6 @@ export function timerLabel(game, paused) {
   if (paused) return "Paused";
   if (game.live && game.matched_client) return "Tracking · " + game.matched_client;
   if (game.live) return "Detecting game process…";
+  if (game.launcher && !game.custom_tracking) return "Launcher excluded · Waiting for " + (target || "game client");
   return "Waiting for " + (target || "game client");
 }

@@ -436,7 +436,7 @@ export function Options({ game: g, controls }) {
         </div>
         <p className="filePath">
           {g.app ? (
-            g.path || g.exe
+            <>{g.path || g.exe}{g.launcher && !g.custom_tracking && <><br/>Launcher excluded from tracking</>}</>
           ) : (
             <>
               Play · {g.path || "No path linked"}

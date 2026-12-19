@@ -573,7 +573,7 @@ test("illustrated themes keep separate artwork and colors", () => {
 import { timerLabel } from "./titles.js";
 test("launcher path is never displayed as the automatic timer", () => {
   const game={launcher:true,tracking_path:"launcher.exe",automatic_client:"client-win64-shipping.exe"};
-  assert.equal(timerLabel(game),"Waiting for client-win64-shipping.exe");
+  assert.equal(timerLabel(game),"Launcher excluded · Waiting for client-win64-shipping.exe");
   const live={...game,live:true,matched_client:"D:/WuWa/Client-Win64-Shipping.exe"};
   assert.equal(timerLabel(live),"Tracking · "+live.matched_client);
   assert.equal(timerLabel(live,true),"Paused");
