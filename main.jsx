@@ -1,3 +1,5 @@
+import { Scene } from "./Scenes";
+import { scenes } from "./themes";
 import { displayTitle, renameTitle } from "./titles.js";
 import { ProcessTable, ProcessDialog } from "./Processes";
 import { Hero, Wellbeing } from "./Ultimate.jsx";
@@ -355,6 +357,7 @@ function App() {
   );
   return (
     <main
+      data-scene={!!scenes[settings.theme]}
       data-neko={settings.theme}
       data-theme={
         settings.theme === "Neko Cloud"
@@ -372,6 +375,7 @@ function App() {
       data-large={settings.text >= 135}
       data-photo={!!background}
       style={{
+        "--sky-base": scenes[settings.theme]?.[1],
         "--curve": (settings.curve ?? 16) + "px",
         "--blur": (settings.blur ?? 0) + "px",
         "--tempo":({Fast:".16s",Normal:".32s",Slow:".6s"})[settings.speed],
@@ -396,11 +400,12 @@ function App() {
         className="wall"
         style={background ? { backgroundImage: "url(" + background + ")" } : {}}
       />
+      {scenes[settings.theme] && !background && <Scene name={settings.theme}/>}
       {midnight && !background && <NightSky />}
       <div className="rail">
         <div className="brand">
           <div className="brandIcon">
-            {midnight ? (
+            {scenes[settings.theme] ? <Scene name={settings.theme} icon/> : midnight ? (
               <NightLogo />
             ) : (
               <Gamepad2 size={26} strokeWidth={2.2} />
@@ -409,7 +414,7 @@ function App() {
           <div>
             GameTime
             <small>
-              ULTRA <span>v3.3.2</span>
+              ULTRA <span>v3.3.3</span>
             </small>
           </div>
         </div>

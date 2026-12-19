@@ -558,3 +558,14 @@ test("Silver Palace search distinguishes existing client and launcher, including
  assert.equal(processTitle(samples[0].exe),"Silver Palace")
  assert.equal(processTitle(samples[1].exe),"Silver Palace launcher")
 })
+
+import { scenes } from "./themes.js";
+test("illustrated themes keep separate artwork and colors", () => {
+  const palettes = Object.keys(scenes).map(themePalette);
+  assert.equal(palettes.length, 7);
+  for (const key of ["accentKey","wallpaperKey"]) {
+    assert.equal(new Set(palettes.map(p => p[key])).size, 7);
+    for (const name of ["Dark","Eclipse","Neko Midnight","Neko Cloud"])
+      assert.ok(!palettes.some(p=>p[key]===themePalette(name)[key]));
+  }
+});

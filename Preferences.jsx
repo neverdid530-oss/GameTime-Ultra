@@ -1,3 +1,5 @@
+import { Scene } from "./Scenes";
+import { scenes } from "./themes";
 import { displayTitle } from "./titles.js";
 import { Integration } from "./SteamGrid";
 import React, { useState, useEffect } from "react";
@@ -101,7 +103,7 @@ const groups = [
   [
     "Appearance",
     Palette,
-    "theme banner opacity transparency motion dynamic light dark dusk midnight kawaii pink wallpaper background font text color menu content size poster quality dimming",
+    "illustrated sakura bunny lantern fox frog pond orbit bot polar penguin honey bear moon owl theme banner opacity transparency motion dynamic light dark dusk midnight kawaii pink wallpaper background font text color menu content size poster quality dimming",
   ],
   ["Shortcuts", Keyboard, "hotkeys keyboard counter overlay search"],
   ["SteamGridDB", Image, "artwork covers banner icon logo api key"],
@@ -357,6 +359,16 @@ export function Preferences({
                           <I size={13} />
                           {label}
                         </span>
+                      </button>
+                    ))}
+                  </div>
+                </Row>
+                <Row name="Illustrated themes" desc="Each companion has its own scenery, wallpaper and accent. Remove a custom wallpaper to see the scene again.">
+                  <div className="sceneLibrary">
+                    {Object.keys(scenes).map(name => (
+                      <button key={name} aria-pressed={s.theme===name} onClick={()=>change("theme",name)}>
+                        <Scene name={name} preview/>
+                        {name}
                       </button>
                     ))}
                   </div>
@@ -718,7 +730,7 @@ export function Preferences({
                   name="GameTime Ultra"
                   desc="Windows desktop · Tauri, React and SQLite"
                 >
-                  <b>v3.3.2</b>
+                  <b>v3.3.3</b>
                 </Row>
                 <Row
                   name="Database backup"

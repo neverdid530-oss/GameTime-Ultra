@@ -1,0 +1,24 @@
+main[data-scene=true] {
+  --surface:color-mix(in srgb,var(--sky-base),white 6%);
+  --panel:color-mix(in srgb,var(--surface) 88%,transparent);
+  --line:color-mix(in srgb,var(--accent) 22%,transparent);
+  --well:color-mix(in srgb,var(--sky-base),black 22%);
+  --muted:color-mix(in srgb,var(--accent),white 62%);
+}
+main[data-scene=true] .brandIcon {background:transparent; box-shadow:none}
+main[data-scene=true] .brandIcon svg {width:100%; height:100%}
+.settingRow:has(.sceneLibrary) {flex-wrap:wrap}
+.settingRow:has(.sceneLibrary) .settingValue {flex:1 1 100%; width:100%; max-width:none}
+.sceneLibrary {display:grid; width:100%; gap:8px; grid-template-columns:repeat(auto-fit,minmax(min(100%,9.6em),1fr))}
+.sceneLibrary button {display:grid; gap:7px; padding:6px; font-size:.91em; border:1px solid var(--line); background:var(--fill); white-space:normal}
+.sceneLibrary button:is(:hover,[aria-pressed=true]) {border-color:var(--bright); background:var(--tint)}
+.sceneLibrary button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--bright)}
+.sceneSample,.sceneWorld {position:relative; overflow:hidden; pointer-events:none}
+.sceneLibrary button {grid-template-columns:100%; justify-items:stretch}
+.sceneSample {height:76px; border-radius:4px; width:100%}
+.sceneWorld {position:absolute; inset:0; z-index:-1}
+.sceneWorld:after {content:""; position:absolute; inset:0; background:linear-gradient(110deg,#08061288,transparent),rgb(8 6 18 / var(--dim))}
+:is(.sceneWorld,.sceneSample)>svg:first-child {position:absolute; right:0; bottom:0; width:100%; height:100%}
+.sceneWorld>svg:first-child {opacity:.46; filter:blur(var(--blur))}
+:is(.sceneWorld,.sceneSample)>svg:last-child {position:absolute; bottom:3%; right:7%; height:80%; width:auto}
+.sceneWorld>svg:last-child {height:clamp(85px,14vh,165px); right:2%; bottom:1%}
