@@ -238,14 +238,29 @@ function Heat({ data, year, today }) {
     </>
   );
 }
+const recapColors = ["#ba85fa","#5ccafa","#fa92c8","#f7be63","#46c998"];
+const quantity = (n, unit) => n + " " + unit + (n === 1 ? "" : "s");
 function Wrapped({ data, label, controls }) {
   const canvas = useRef(null);
   const [saving, set] = useState(false);
   const rows = data.rank.slice(0, 5);
   const masked = hidden();
   const [slide, show] = useState(-1);
+  const [preview, togglePreview] = useState(false);
+  const [focus, select] = useState(-1);
+  const active = slide >= 0 ? slide : focus;
+  const selected = rows[active];
+  const percent = time => 100 * time / (data.total || 1);
+  let offset = 0;
+  const arcs = rows.map(({time}, i) => {
+    const start = offset;
+    offset += percent(time);
+    return <circle key={i} cx="60" cy="60" r="51" pathLength="100"
+      stroke={recapColors[i]} strokeWidth={selected && active !== i ? 6 : 12}
+      strokeDasharray={percent(time) + " 100"} strokeDashoffset={-start} />;
+  });
   useEffect(() => {
-    show(-1);
+    show(-1); select(-1); togglePreview(false);
   }, [label]);
   useEffect(() => {
     if (slide < 0) return;
@@ -278,12 +293,8 @@ function Wrapped({ data, label, controls }) {
     write(label, 810, 78, 30, "#fff", 320);
     write(playtime(data.total) + " played", 60, 190, 86);
     write(
-      data.days.size +
-        " active days     /     " +
-        data.log.length +
-        " sessions     /     " +
-        data.best +
-        " day best streak",
+      [quantity(data.days.size, "active day"), quantity(data.log.length, "session"),
+        quantity(data.best, "day") + " best streak"].join("     /     "),
       65,
       253,
       30,
@@ -292,18 +303,18 @@ function Wrapped({ data, label, controls }) {
     rows.forEach(({ game, time }, i) => {
       const y = 350 + i * 82;
       write("0" + (i + 1), 65, y, 30, "#fea0d3");
-      c.fillStyle = ["#ba85fa","#5ccafa","#fa92c8","#f7be63","#46c998"][i]
+      c.fillStyle = recapColors[i]
       c.beginPath();c.arc(157,y-11,23,0,2*Math.PI);c.fill()
       write(displayTitle(game).slice(0,1),146,y-2,24,"#170e29",23)
       write(displayTitle(game), 200, y, 33, "#fff", 650);
       write(playtime(time), 913, y, 30, "#fff", 210);
       c.fillStyle = "#ffffff22";
       c.fillRect(136, y + 18, 740, 8);
-      c.fillStyle = i ? "#ad9aff" : "#ff8bc5";
+      c.fillStyle = recapColors[i];
       c.fillRect(136, y + 18, (740 * time) / rows[0].time, 8);
     });
     write(
-      "✦   " + data.rank.length + " games in rotation",
+      "✦   " + quantity(data.rank.length,"game") + " in rotation",
       65,
       761,
       24,
@@ -342,34 +353,45 @@ function Wrapped({ data, label, controls }) {
           Save PNG
         </button>
       </div>
-      {!rows.length ? (
-        <p>No sessions in this period.</p>
-      ) : (
-        <p>
-          Your top five games by playtime. The image excludes purchases and file
-          paths.
-        </p>
-      )}
-      {rows[slide] && (
-        <div className="cpHero panel" key={slide}>
-          <div className="cpBack">
-            <Art game={rows[slide].game} />
+      {!rows.length ? <p>No sessions in this period.</p> : (
+        <div className="wrapLayout">
+          <div className="wrapSummary">
+            <div className="wrapRing">
+              <svg viewBox="0 0 120 120" fill="none" aria-hidden="true">
+                <circle cx="60" cy="60" r="51" stroke="var(--line)" strokeWidth="12"/>
+                {arcs}
+              </svg>
+              <strong>{selected ? Math.round(percent(selected.time)) + "%" : data.rank.length}</strong>
+              <small>{selected ? "of playtime" : data.rank.length === 1 ? "game" : "games"}</small>
+            </div>
+            <div>
+              <small className="cpTag">{selected ? "Rank #" + (active+1) : "Most played"}</small>
+              <h2>{displayTitle((selected || rows[0]).game)}</h2>
+              <span>{playtime((selected || rows[0]).time)} · {quantity((selected || rows[0]).count,"session")}</span>
+              <p>{quantity(data.log.length,"session")} overall · {playtime(data.total / data.log.length)} average</p>
+            </div>
           </div>
-          <Art game={rows[slide].game} />
-          <div>
-            <small className="cpTag">
-              {label} · #{slide + 1}
-            </small>
-            <h2>{displayTitle(rows[slide].game)}</h2>
-            <p>
-              {playtime(rows[slide].time)} · {rows[slide].count} sessions
-            </p>
+          <div className="wrapList">
+            {rows.map(({game,time,count},i) => (
+              <button key={game.title} aria-pressed={active === i}
+                style={{"--rankColor":recapColors[i]}}
+                onClick={() => {show(-1); select(active === i ? -1 : i)}}>
+                <strong>0{i+1}</strong><Art game={game}/>
+                <span className="wrapName"><b>{displayTitle(game)}</b>
+                  <span><i style={{width:percent(time)+"%"}}/></span>
+                </span>
+                <span>{playtime(time)}<small>{quantity(count,"session")}</small></span>
+              </button>
+            ))}
+            {data.rank.length > 5 && <small>Other games · {playtime(data.total - rows.reduce((sum,r)=>sum+r.time,0))}</small>}
           </div>
         </div>
       )}
-      <div className="ranked">{rows.map(({game,time},i)=><article key={game.title}><Art game={game}/><small>#{i+1}</small><b>{displayTitle(game)}</b><span>{playtime(time)}</span></article>)}</div>
+      {!!rows.length && <button aria-expanded={preview} onClick={()=>togglePreview(!preview)}>
+        {preview ? "Hide preview" : "Preview PNG"}
+      </button>}
       <canvas
-        style={{ display: rows[slide] ? "none" : "block" }}
+        style={{display: preview && rows.length ? "block" : "none"}}
         ref={canvas}
         width="1200"
         height="800"
@@ -644,7 +666,7 @@ function Calendar({ games, now, page, controls }) {
         values={[
           [Timer, "Playtime", playtime(data.total)],
           [CalendarDays, "Active days", data.days.size],
-          [Flame, "Best streak", data.best + " days"],
+          [Flame, "Best streak", quantity(data.best,"day")],
         ]}
       />
       {page === "Heatmap" ? (

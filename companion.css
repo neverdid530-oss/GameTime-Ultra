@@ -197,7 +197,7 @@
 .cpRecap canvas {
   display: block;
   width: 100%;
-  max-width: 960px;
+  max-width: 380px;
   margin: auto;
   border-radius: 18px;
   border: 1px solid var(--line);
@@ -222,3 +222,33 @@
     font-size: 1.8em;
   }
 }
+.wrapLayout {
+  display:grid; grid-template-columns:minmax(0, 2fr) minmax(0, 3fr);
+  gap:clamp(15px,3vw,54px); align-items:center; max-width:1160px; margin:18px auto;
+}
+.wrapSummary {text-align:center; overflow-wrap:anywhere}
+.wrapSummary h2 {margin:6px 0}
+.wrapSummary p {font-size:.88em; margin:10px 0 0}
+.wrapRing {position:relative; display:flex; flex-direction:column; justify-content:center;
+  width:154px; height:154px; margin:0 auto 14px}
+.wrapRing svg {position:absolute; inset:0; width:100%; height:100%; transform:rotate(-90deg)}
+.wrapRing strong {font-size:1.65em}
+.wrapList button {
+  width:100%; display:grid; grid-template-columns:2em 42px minmax(0,1fr) auto;
+  gap:12px; padding:9px; text-align:left; align-items:center; white-space:normal;
+}
+.wrapList button[aria-pressed=true] {background:color-mix(in srgb,var(--rankColor) 16%,transparent)}
+.wrapList strong {color:var(--rankColor)}
+.cpRecap .wrapList .art {width:42px; height:56px; overflow:hidden; border-radius:8px}
+.wrapName b {display:block; overflow-wrap:anywhere}
+.wrapName>span,.wrapName i {display:block; height:6px; border-radius:4px; background:var(--line)}
+.wrapName>span {margin-top:9px}
+.wrapName i {background:var(--rankColor)}
+.wrapList button>span:last-child {text-align:right}
+.wrapList small {display:block; margin-top:4px; font-weight:400}
+@media(max-width:980px){
+  .wrapLayout {grid-template-columns:minmax(0,1fr)}
+  .wrapSummary {display:flex; align-items:center; gap:16px; text-align:left}
+  .wrapRing {flex:none; width:118px; height:118px; text-align:center; margin:0}
+}
+.wrapSummary .cpTag {justify-content:center; text-align:inherit}

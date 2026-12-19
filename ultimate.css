@@ -8,8 +8,8 @@
   margin-bottom: 18px;
 }
 .cinema > img,
-.cinema > div:first-child,
-.cinema > div:first-child > * {
+.cinema:not(.libraryBanner) > div:first-child,
+.cinema:not(.libraryBanner) > div:first-child > * {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -217,4 +217,58 @@ main .cinema {
 }
 .coverGrid:not([data-kind="cover"]) img {
   object-fit: contain;
+}
+
+/* Keep banner artwork separate from the interactive foreground. */
+.cinema.libraryBanner {
+  background: transparent;
+  color: var(--copy);
+  margin-bottom: 8px;
+}
+.libraryBanner::after { content: none; }
+.libraryBanner .bannerLayer {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(100deg, var(--surface) 28%, var(--well));
+}
+.libraryBanner .bannerLayer > img {
+  position: absolute;
+  right: 12px;
+  width: 46%;
+  height: 100%;
+  object-fit: contain;
+  object-position: right center;
+}
+.libraryBanner .bannerLayer > .art {
+  position: absolute;
+  right: 12px;
+  height: 100%;
+  width: auto;
+  max-width: 46%;
+  aspect-ratio: 2/3;
+}
+.libraryBanner .bannerLayer .art img { object-fit: contain; }
+.libraryBanner .bannerLayer .art .blank { font-size: 1.4em; }
+.libraryBanner article {
+  padding: 14px 18px;
+  max-width: min(54%, 720px);
+  text-shadow: 0 1px 4px var(--surface);
+}
+.libraryBanner article h1 { font-size: 1.85em; margin: 4px 0; line-height: 1.12; }
+.libraryBanner article :is(p,b) {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  margin: 3px 0;
+  color: inherit;
+}
+.libraryBanner article :is(p,b):empty { display: none; }
+.libraryBanner article .line { margin-top: 9px; }
+.libraryBanner article button { padding: 7px 12px; }
+@container bodyarea (max-width: 780px) {
+  .libraryBanner article { max-width: 75%; padding: 12px; }
+  .libraryBanner .bannerLayer > :is(img,.art) { max-width: 24%; right: 4px; }
 }

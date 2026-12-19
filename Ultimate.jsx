@@ -10,7 +10,8 @@ import "./ultimate.css";
 const image = id => /^https:\/\/(shared|cdn)\.(fastly|akamai|cloudflare)\.steamstatic\.com\//.test(id) ? id : "";
 const art = (g) =>
   g.banner || image(g.info?.screenshots?.[0]?.image_id) || g.cover;
-export function Hero({ games, controls }) {
+export function Hero({ games, controls, opacity = 55 }) {
+  const [failed, setFailed] = useState(null);
   const g = games.reduce(
     (a, b) =>
       !a ||
@@ -21,9 +22,14 @@ export function Hero({ games, controls }) {
     null,
   );
   if (!g) return null;
+  const source = art(g);
   return (
-    <section className="cinema">
-      {art(g) ? <img src={art(g)} alt="" /> : <Art game={g} />}
+    <section className="cinema libraryBanner">
+      <div className="bannerLayer" aria-hidden="true" style={{ opacity: opacity / 100 }}>
+        {source && failed !== source
+          ? <img src={source} alt="" onError={() => setFailed(source)} />
+          : <Art game={{ ...g, cover: failed === g.cover ? null : g.cover }} />}
+      </div>
       <article>
         <small>
           ✧　
@@ -32,7 +38,7 @@ export function Hero({ games, controls }) {
         <h1>
           {g.logo && !g.alias ? (
             <img
-              style={{ maxHeight: 80, maxWidth: "100%" }}
+              style={{ maxHeight: 42, maxWidth: "100%" }}
               src={g.logo}
               alt={g.title}
             />

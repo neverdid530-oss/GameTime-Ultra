@@ -74,6 +74,7 @@ const defaults = {
   motion: true, motionMode:"Smooth",speed:"Normal",
   eco: true,
   glass: 95,
+  bannerOpacity: 55,
   textColor: "",
   panelOverride: false,
   theme: themeDefaults(localStorage),
@@ -408,7 +409,7 @@ function App() {
           <div>
             GameTime
             <small>
-              ULTRA <span>v3.3.1</span>
+              ULTRA <span>v3.3.2</span>
             </small>
           </div>
         </div>
@@ -467,7 +468,7 @@ function App() {
               <button onClick={toggle}>Resume</button>
             </div>
           )}
-          {page === "Games" && <Hero games={games} controls={controls} />}
+          {page === "Games" && <Hero games={games} controls={controls} opacity={settings.bannerOpacity} />}
 
 
           <Reminders toast={toast}/>

@@ -101,7 +101,7 @@ const groups = [
   [
     "Appearance",
     Palette,
-    "theme opacity transparency motion dynamic light dark dusk midnight kawaii pink wallpaper background font text color menu content size poster quality dimming",
+    "theme banner opacity transparency motion dynamic light dark dusk midnight kawaii pink wallpaper background font text color menu content size poster quality dimming",
   ],
   ["Shortcuts", Keyboard, "hotkeys keyboard counter overlay search"],
   ["SteamGridDB", Image, "artwork covers banner icon logo api key"],
@@ -387,6 +387,7 @@ export function Preferences({
                                   "content",
                                   "menu",
                                   "glass",
+                                  "bannerOpacity",
                                   "textColor",
                                   "dim",
                                   "curve",
@@ -483,6 +484,17 @@ export function Preferences({
                       onChange={(e) => change({ glass: Number(e.target.value), panelOverride: true })}
                     />
                     <output>{s.glass}%</output>
+                  </label>
+                </Row>
+                <Row
+                  name="Games banner opacity"
+                  desc="Fade the artwork and backdrop above your library. At 0%, only the title, details and controls remain."
+                >
+                  <label className="sizeSlider">
+                    <input type="range" min="0" max="100" step="5"
+                      aria-label="Games banner opacity" value={s.bannerOpacity}
+                      onChange={e => change("bannerOpacity", Number(e.target.value))} />
+                    <output>{s.bannerOpacity}%</output>
                   </label>
                 </Row>
                 <Row
@@ -706,7 +718,7 @@ export function Preferences({
                   name="GameTime Ultra"
                   desc="Windows desktop · Tauri, React and SQLite"
                 >
-                  <b>v3.3.1</b>
+                  <b>v3.3.2</b>
                 </Row>
                 <Row
                   name="Database backup"
