@@ -539,7 +539,8 @@ mod tests {
         let before=snapshot(&t).unwrap();
         assert_eq!(before.len(),initial+1);
         let before=before.iter().find(|g|g.title=="Silver Palace").unwrap();
-        assert_eq!(before.sessions,[(10,18)]);
+        // Only the launcher remains at 18. The last confirmed gameplay sample was 14.
+        assert_eq!(before.sessions,[(10,14)]);
         assert!(!before.app && !before.live);
         t.db.execute("INSERT INTO preferences(title,archived) VALUES('Silver Palace',1) ON CONFLICT(title) DO UPDATE SET archived=1",[]).unwrap();
         t.scan(22,&scene(&[client,stub])).unwrap();
