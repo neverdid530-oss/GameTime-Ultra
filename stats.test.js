@@ -229,6 +229,7 @@ import {
   midnight,
   iso,
   columns,
+  journalDays,
   summarize,
   bounds,
 } from "./history-model.js";
@@ -578,4 +579,14 @@ test("launcher path is never displayed as the automatic timer", () => {
   assert.equal(timerLabel(live),"Tracking · "+live.matched_client);
   assert.equal(timerLabel(live,true),"Paused");
   assert.equal(timerLabel({...game,custom_tracking:true,tracking_path:"Other.exe"}),"Waiting for Other.exe");
+});
+
+test("journal splits a live overnight session without inflating count",()=>{
+  const today=dayOf(Date.now()/1000), split=midnight(today);
+  const game={title:"Example",live:true,active_seconds:1800,sessions:[[split-600,split+1200]]};
+  const data=summarize([game],today-1,today,split+1200);
+  const days=journalDays(data.log,today);
+  assert.equal(data.log.length,1);
+  assert.deepEqual(days.map(group=>[group.seconds,group.rows[0].live]),[[1200,true],[600,false]]);
+  assert.equal(data.total,1800);
 });

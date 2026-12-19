@@ -1,0 +1,30 @@
+.journal {max-width:1240px; margin-inline:auto; container-type:inline-size}
+.journalFilters,.journalFilters label,.journalDate {display:flex; align-items:center; gap:10px}
+.journalFilters {flex-wrap:wrap; margin:0 0 16px}
+.journalFilters select {max-width:min(100%,22em)}
+.journalFilters label {font-size:.92em; gap:6px}
+.journalFilters label:last-child {margin-left:auto}
+.journalSheet {padding:0 clamp(12px,2cqw,26px) 14px; background:color-mix(in srgb,var(--surface) var(--glass),transparent); border-radius:6px}
+.journal dl {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,9em),1fr)); margin:0; gap:1em; padding:1.4em 0; border-bottom:1px solid var(--line)}
+.journal dt,.journalDate small,.journalEntry>span {color:var(--muted); font-size:.91em}
+.journal dd {font-weight:700; margin:.35em 0 0; font-size:1.38em}
+.journal dd,.journalEntry,.journalDate {font-variant-numeric:tabular-nums}
+.journal dl>div:first-child dd {color:var(--bright)}
+.journal .awardTabs {margin:8px 0 0}
+.journal .journalDate {width:100%; text-align:left; background:transparent; border:0; padding:1.2em 0 .75em; flex-wrap:wrap; justify-content:flex-start}
+.journalDate b {margin-left:auto; color:var(--bright)}
+.journalDate[aria-expanded=false] svg {transform:rotate(-90deg)}
+.journalEntry {display:grid; grid-template-columns:34px minmax(0,1fr) minmax(13em,25%) 8em; align-items:center; gap:14px; padding:10px 0; border-bottom:1px solid var(--line)}
+.journalEntry .art {width:34px;height:44px;border-radius:5px;overflow:hidden}
+.journalEntry strong {overflow-wrap:anywhere}
+.journalEntry>b {text-align:right}
+.journalLive {color:var(--bright)}
+@container (max-width: 46em) {
+  .journalEntry {grid-template-columns:34px minmax(0,1fr) auto;gap:4px 10px}
+  .journalEntry .art {grid-row:1/3}
+  .journalEntry>span {grid-column:2;grid-row:2}
+  .journalEntry>b {grid-column:3;grid-row:1/3}
+  .journalFilters label:last-child {margin-left:0}
+}
+.content[data-page="History"]>header {width:100%;max-width:1240px;margin-inline:auto}
+main[data-clear=true][data-photo=true] .journalSheet {text-shadow:0 1px 4px var(--well)}

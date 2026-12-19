@@ -1,4 +1,4 @@
-# GameTime Ultra • v3.3.7 Eclipse
+# GameTime Ultra • v3.3.8 Eclipse
 
 Windows x64 playtime tracker built with React, Tauri 2, Rust and bundled SQLite.
 
@@ -51,7 +51,7 @@ Close GameTime, back up `%APPDATA%\app.gametime.ultra\playtime.sqlite3` and run 
 
 - **Processes** looks for a new game when the same executable is in front for two scans, about 4–8 seconds. Automatic mode adds strong matches and puts other likely games in **For review**. Select **Ask first** to review every new title or **Off** to track only your existing library. Edit a suggested name before adding it. Pending playtime is stored separately until you approve it. Ignoring discards pending time, and **Ignored → Allow again** enables future detection.
 - **Launcher tracking** keeps the Play button separate from the session timer. Launch your game as usual. If a title in Games is missing time, open **Games → ••• → Set tracking process** and choose its running game executable. Click **Save timer**. Play keeps opening the original launcher and your existing sessions and deaths stay with the game. **Reset tracking process** restores the default rule. If Windows hides a path, enter the filename alone. A name-only rule may also count other programs with that filename.
-- **History** shows records for the selected period, including streaks, the busiest day and the longest session. Drag over the timeline or use **Pick dates**. Open **Sessions**, **Insights** or **Games** to see the details. Click a chart legend entry to highlight a game. A session crossing midnight contributes time to both days and counts once in a range covering both.
+- **History** opens to collapsible days with session times, covers and daily totals. Choose a date range or Pick dates, filter by title, or switch to Games to compare totals. Overnight sessions split at local midnight and count once in the summary.
 - **Appearance → Text size** includes a slider from 85% through 150% in 5% increments. Use the arrow keys on the slider to fine-tune it. Text, menu and content scales are saved independently.
 - The tracker builds one process index per sample and reuses foreground file checks. Two ordered queries load the library and its sessions. The dashboard skips periodic refreshes while the WebView is hidden. Native tracking continues while minimized.
 

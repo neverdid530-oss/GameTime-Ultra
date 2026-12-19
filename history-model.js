@@ -134,3 +134,24 @@ export function columns(days, start, end, limit = 30) {
   }
   return buckets;
 }
+
+// Split only the display rows. A session crossing midnight still counts once.
+export function journalDays(log, today) {
+  const groups = new Map();
+  for (const {game,begin,end} of log) {
+    const latest = game.sessions[0];
+    const live = game.live && game.active_seconds != null && latest &&
+      latest[1] === end && latest[0] <= begin;
+    for (let cursor=begin; cursor<end;) {
+      const day=dayOf(cursor);
+      const stop=Math.min(end,midnight(day+1));
+      if (stop<=cursor) break;
+      if (!groups.has(day)) groups.set(day,{day,seconds:0,rows:[]});
+      const group=groups.get(day);
+      group.seconds+=stop-cursor;
+      group.rows.push({game,begin:cursor,end:stop,live:!!live && day===today && stop===end});
+      cursor=stop;
+    }
+  }
+  return [...groups.values()].sort((a,b)=>b.day-a.day);
+}

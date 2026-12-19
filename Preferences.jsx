@@ -730,7 +730,7 @@ export function Preferences({
                   name="GameTime Ultra"
                   desc="Windows desktop · Tauri, React and SQLite"
                 >
-                  <b>v3.3.7</b>
+                  <b>v3.3.8</b>
                 </Row>
                 <Row
                   name="Database backup"

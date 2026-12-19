@@ -21,9 +21,9 @@ jobs:
           name: GameTime-Ultra-Windows
           path: src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
-  publish-eclipse-337:
+  publish-eclipse-338:
     needs: desktop
-    if: github.event_name == 'push' && github.ref == 'refs/heads/eclipse-v3.2' && startsWith(github.event.head_commit.message, 'Release GameTime Ultra v3.3.7')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/eclipse-v3.2' && startsWith(github.event.head_commit.message, 'Release GameTime Ultra v3.3.8')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -41,9 +41,9 @@ jobs:
           files=(*.exe)
           test "${#files[@]}" = 1
           test -s "${files[0]}"
-          mv "${files[0]}" GameTime-Ultra-3.3.7-setup.exe
-          sha256sum GameTime-Ultra-3.3.7-setup.exe > SHA256SUMS.txt
-          gh release create v3.3.7 GameTime-Ultra-3.3.7-setup.exe SHA256SUMS.txt \
+          mv "${files[0]}" GameTime-Ultra-3.3.8-setup.exe
+          sha256sum GameTime-Ultra-3.3.8-setup.exe > SHA256SUMS.txt
+          gh release create v3.3.8 GameTime-Ultra-3.3.8-setup.exe SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "GameTime Ultra v3.3.7 · Game client timers" \
-            --notes "Recognized launchers and store helpers cannot start timers, including legacy app entries. Play stays separate from the live timer. Includes automatic client matching across games. Windows x64 installer is unsigned. Back up your database before upgrading."
+            --title "GameTime Ultra v3.3.8 · Session journal" \
+            --notes "History now opens to a compact daily session journal with game thumbnails, live status, date filters and daily totals. Removed the charts and Trends tab. Windows x64 installer is unsigned. Back up your database before upgrading."
