@@ -21,9 +21,9 @@ jobs:
           name: GameTime-Ultra-Windows
           path: src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
-  publish-eclipse-338:
+  publish-eclipse-339:
     needs: desktop
-    if: github.event_name == 'push' && github.ref == 'refs/heads/eclipse-v3.2' && startsWith(github.event.head_commit.message, 'Release GameTime Ultra v3.3.8')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/eclipse-v3.2' && startsWith(github.event.head_commit.message, 'Release GameTime Ultra v3.3.9')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -41,9 +41,9 @@ jobs:
           files=(*.exe)
           test "${#files[@]}" = 1
           test -s "${files[0]}"
-          mv "${files[0]}" GameTime-Ultra-3.3.8-setup.exe
-          sha256sum GameTime-Ultra-3.3.8-setup.exe > SHA256SUMS.txt
-          gh release create v3.3.8 GameTime-Ultra-3.3.8-setup.exe SHA256SUMS.txt \
+          mv "${files[0]}" GameTime-Ultra-3.3.9-setup.exe
+          sha256sum GameTime-Ultra-3.3.9-setup.exe > SHA256SUMS.txt
+          gh release create v3.3.9 GameTime-Ultra-3.3.9-setup.exe SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "GameTime Ultra v3.3.8 · Session journal" \
-            --notes "History now opens to a compact daily session journal with game thumbnails, live status, date filters and daily totals. Removed the charts and Trends tab. Windows x64 installer is unsigned. Back up your database before upgrading."
+            --title "GameTime Ultra v3.3.9 · Compact overlay" \
+            --notes "Overlay cards and their native windows now resize to fit the game title, artwork and widgets. Removed the colored edge on Game Card. Windows x64 installer is unsigned. Back up your database before upgrading."

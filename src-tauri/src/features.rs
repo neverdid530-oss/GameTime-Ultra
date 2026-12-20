@@ -91,6 +91,13 @@ pub fn keys(app: tauri::AppHandle, pair: String) -> ResultStr<()> {
     Ok(())
 }
 #[tauri::command]
+pub fn fit_overlay(app: tauri::AppHandle, width: u32, height: u32) -> ResultStr<()> {
+    let w = app.get_webview_window("overlay").ok_or("Overlay closed")?;
+    let size = tauri::LogicalSize::new(width.clamp(1,480) as f64, height.clamp(1,600) as f64);
+    w.set_size(size).map_err(err)
+}
+
+#[tauri::command]
 pub fn hud(app: tauri::AppHandle, action: String) -> ResultStr<bool> {
     let w = app.get_webview_window("overlay").ok_or("Overlay closed")?;
     match action.as_str() {

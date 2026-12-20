@@ -379,6 +379,7 @@ fn main() {
             features::keys,
             detection::extra_paths,detection::return_game, features::metadata, features::steam_details, features::discover_feed, features::usage, performance::capture, features::reference, features::counter, game_icon::game_icon,
             features::hud,
+            features::fit_overlay,
             features::artwork,
             features::lookup
         ])

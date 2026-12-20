@@ -59,6 +59,25 @@ function profile(title) {
 }
 function Card({ p, name, n, session, total, today, live, drag }) {
   const [meter, set] = useState(null);
+  const card = React.useRef(null);
+  const native = !!drag;
+  React.useLayoutEffect(() => {
+    if (!native) return;
+    const node = card.current;
+    let last = "";
+    const fit = () => {
+      const box = node.getBoundingClientRect();
+      const width = Math.ceil(box.width), height = Math.ceil(box.height);
+      const key = width + "x" + height;
+      if (!width || !height || key === last) return;
+      last = key;
+      invoke("fit_overlay", {width,height}).catch(() => { last = ""; });
+    };
+    const observer = new ResizeObserver(fit);
+    observer.observe(node, {box:"border-box"});
+    fit();
+    return () => observer.disconnect();
+  }, [native]);
   const stats = p.widgets.some((x) => ["GPU", "FPS", "CPU / RAM"].includes(x));
   useEffect(() => {
     if (!stats) return;
@@ -105,8 +124,15 @@ function Card({ p, name, n, session, total, today, live, drag }) {
     FPS: meter?.[3] == null ? "FPS —" : Math.round(meter[3]) + " FPS",
     Mascot: <Cat size={23} />,
   };
+  // Separate full-width labels so their width isn't added to the timer's width.
+  const rows = [];
+  for (const key of p.order.filter(k => p.widgets.includes(k))) {
+    const solo = key === "Title" || key === "Today" || key === "Schedule";
+    if (solo || !rows.length || rows.at(-1).solo) rows.push({solo,keys:[]});
+    rows.at(-1).keys.push(key);
+  }
   return (
-    <div
+    <div ref={card} data-floating={native}
       className={"uHud h" + p.style + (p.artwork ? " withImage" : "")}
       style={{
         fontFamily: p.font + ", sans-serif",
@@ -120,12 +146,10 @@ function Card({ p, name, n, session, total, today, live, drag }) {
     >
       {p.artwork && <GameImage key={name} name={name} format={p.format||"Cover"} size={p.imageSize||74}/>}
       <div className="hudValues" data-live={live}>
-      {p.order
-        .filter((k) => p.widgets.includes(k))
-        .map((k) => (
-          <span key={k} title={k}>
-            {values[k]}
-          </span>
+        {rows.map(({keys}) => (
+          <div className="hudLine" key={keys[0]}>
+            {keys.map(k => <span key={k} title={k}>{values[k]}</span>)}
+          </div>
         ))}
       </div>
     </div>

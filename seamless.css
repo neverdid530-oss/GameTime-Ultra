@@ -71,11 +71,18 @@ main[data-photo=true] .content :is(.panel,.toolbar,.entry):not(.modal,.cpHero,.h
   main .content .vHub .cpMetrics>div:nth-child(odd){border-left:0!important}
   main .content .vHub .vTabs{font-size:1em;gap:.3em}
 }
-.uHud{box-sizing:border-box;max-height:148px;overflow:hidden;border-radius:6px;padding:10px 14px}
-.uHud.withImage{display:grid;grid-template-columns:auto minmax(0,1fr);width:min(464px,100%);gap:14px}
-.uHud.h5{--base:#0e0b20;border:0;border-left:3px solid var(--tint)}
-.uHud .hudValues{display:flex;align-items:center;flex-wrap:wrap;gap:.35em .85em;min-width:0;max-width:100%}
-.uHud .hudValues>span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.uHud {
+  box-sizing:border-box; width:max-content; max-width:min(100%,478px);
+  padding:8px 11px; border-radius:6px; font-variant-numeric:tabular-nums;
+}
+/* Measure against a stable cap, independent of the last native window size. */
+.uHud[data-floating=true] {max-width:478px}
+.uHud.withImage {display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;border:0}
+.uHud.h5 {--base:#0e0b20;border:0}
+.uHud .hudValues {display:grid;grid-template-columns:minmax(0,1fr);row-gap:.32em;min-width:0;max-width:100%}
+.uHud .hudLine {display:flex;flex-wrap:wrap;align-items:center;gap:.32em .8em;min-width:0}
+.uHud .hudLine>span {max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.uHud .hudLine [title="Title"] {white-space:normal;overflow-wrap:anywhere;line-height:1.2}
 .uHud .hudValues[data-live=true] [title=Title]:before{content:"";display:inline-block;width:.48em;height:.48em;border-radius:50%;background:#53e6bc;margin-right:.6em;vertical-align:middle}
 .uHud.withImage [title=Title]{font-size:1.18em}
 .uHud.withImage [title=Today]{color:var(--tint);width:100%;font-size:.86em}
@@ -83,8 +90,8 @@ main[data-photo=true] .content :is(.panel,.toolbar,.entry):not(.modal,.cpHero,.h
 .uHud .gameImage :is(img,.art){display:block;width:100%;height:100%;object-fit:cover}
 .uHud .gameImage .tile{display:block;height:100%;aspect-ratio:auto}
 .uHud .gameImage .blank{display:grid;place-items:center}
-.uHud .hudValues:has(>span:nth-child(6)){font-size:min(1em,14px);gap:4px 10px}
-.uHud .hudValues:has(>span:nth-child(9)){font-size:12px}
+.uHud .hudValues:has(.hudLine>span:nth-child(6)){font-size:min(1em,14px);gap:4px 10px}
+.uHud .hudValues:has(.hudLine>span:nth-child(9)){font-size:12px}
 .processRow.item.manageProcess { cursor:pointer }
 .processRow.item.manageProcess .procAction {gap:3px;padding:6px 3px;color:var(--bright)}
 .processRow.manageProcess:is(:hover,[aria-expanded=true]) .procAction {background:var(--tint)}
