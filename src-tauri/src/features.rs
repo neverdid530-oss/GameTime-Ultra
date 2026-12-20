@@ -90,6 +90,50 @@ pub fn keys(app: tauri::AppHandle, pair: String) -> ResultStr<()> {
     }
     Ok(())
 }
+use std::sync::atomic::{AtomicU8, Ordering};
+const LOCKED:u8=1;
+const PASS_THROUGH:u8=2;
+static INPUT:AtomicU8=AtomicU8::new(0);
+
+fn input_flags(lock:bool, pass:bool)->u8 {
+    (if lock {LOCKED} else {0}) | (if pass {PASS_THROUGH} else {0})
+}
+
+fn draggable(flags:u8)->bool {flags & (LOCKED|PASS_THROUGH)==0}
+
+#[tauri::command]
+pub fn overlay_input(app:tauri::AppHandle,lock:bool,pass:bool,position:Option<[i32;2]>)->ResultStr<[i32;2]> {
+    let w=app.get_webview_window("overlay").ok_or("Overlay closed")?;
+    if let (true,Some([x,y]))=(lock,position) {
+        // Do not restore to an unplugged monitor.
+        let visible=w.available_monitors().map_err(err)?.iter().any(|m|{
+            let p=m.position();
+            let s=m.size();
+            x>=p.x && y>=p.y && x as i64+32<=p.x as i64+s.width as i64 &&
+                y as i64+32<=p.y as i64+s.height as i64
+        });
+        if visible {w.set_position(tauri::PhysicalPosition::new(x,y)).map_err(err)?;}
+    }
+    let p=w.outer_position().map_err(err)?;
+    w.set_ignore_cursor_events(pass).map_err(err)?;
+    INPUT.store(input_flags(lock,pass),Ordering::SeqCst);
+    Ok([p.x,p.y])
+}
+
+pub fn show_overlay(w:&tauri::WebviewWindow)->tauri::Result<()> {
+    w.show()?;
+    w.set_ignore_cursor_events(INPUT.load(Ordering::SeqCst)&PASS_THROUGH!=0)
+}
+
+#[test]
+fn overlay_modes_block_drag_independently() {
+    for (lock,pass) in [(false,false),(true,false),(false,true),(true,true)] {
+        let flags=input_flags(lock,pass);
+        assert_eq!(draggable(flags),!lock && !pass);
+        assert_eq!(flags & PASS_THROUGH != 0,pass);
+    }
+}
+
 #[tauri::command]
 pub fn fit_overlay(app: tauri::AppHandle, width: u32, height: u32) -> ResultStr<()> {
     let w = app.get_webview_window("overlay").ok_or("Overlay closed")?;
@@ -102,11 +146,9 @@ pub fn hud(app: tauri::AppHandle, action: String) -> ResultStr<bool> {
     let w = app.get_webview_window("overlay").ok_or("Overlay closed")?;
     match action.as_str() {
         "auto"|"manual" => {AUTO.store(action=="auto",std::sync::atomic::Ordering::Relaxed);},
-        "show" => w.show().map_err(err)?,
+        "show" => show_overlay(&w).map_err(err)?,
         "hide" => w.hide().map_err(err)?,
-        "pass" => w.set_ignore_cursor_events(true).map_err(err)?,
-        "interactive" => w.set_ignore_cursor_events(false).map_err(err)?,
-        "drag" => w.start_dragging().map_err(err)?,
+        "drag" if draggable(INPUT.load(Ordering::SeqCst)) => w.start_dragging().map_err(err)?,
         _ => (),
     }
     w.is_visible().map_err(err)

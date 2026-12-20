@@ -1,3 +1,4 @@
+import {readInput, applyInput} from "./overlay-input";
 import { displayTitle, savedTitle } from "./titles.js";
 import { Studio } from "./Studio";
 import { About } from "./Ultimate.jsx";
@@ -39,6 +40,23 @@ export function Counter({ games, overlay = false, showControls }) {
     [pin, select] = useState(""),
     [visible, show] = useState(false),
     [error, fail] = useState("");
+  const [input, setInput] = useState(()=>readInput(localStorage));
+  const [applying, setApplying] = useState(!overlay);
+  const [inputError, setInputError] = useState("");
+  async function updateInput(next, restore=false) {
+    setApplying(true);
+    setInputError("");
+    try {
+      const result = await applyInput(localStorage, invoke, next, restore);
+      setInput(result);
+      if (result.unsaved) setInputError("Applied for this session only. Settings storage is full.");
+    } catch(e) {
+      setInputError("Could not apply overlay controls. " + String(e));
+    } finally { setApplying(false); }
+  }
+  useEffect(()=>{
+    if (!overlay) updateInput(input,true);
+  },[overlay]);
   const [automatic, auto] = useState(localStorage.autoHud === "true");
   useEffect(() => {
     if (!overlay)
@@ -84,7 +102,7 @@ export function Counter({ games, overlay = false, showControls }) {
     }
   }, [games, pin, overlay]);
   const studio = (
-    <Studio {...{ overlay, hud, games, name, n, session, total, today, live }} />
+    <Studio {...{ overlay, hud, games, name, n, session, total, today, live, input, applying, updateInput, inputError }} />
   );
   if (overlay) return studio;
   if (!showControls) return null;
@@ -197,7 +215,7 @@ export function Counter({ games, overlay = false, showControls }) {
           Follow the active game automatically
         </label>
         <p>
-          Drag the translucent counter to position it. Use windowed or
+          Turn off both Lock position and Click through to drag the overlay. Use windowed or
           borderless mode for the best visibility.
         </p>
         <button

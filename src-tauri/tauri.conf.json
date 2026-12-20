@@ -1,6 +1,6 @@
 {
   "productName": "GameTime Ultra",
-  "version": "3.3.11",
+  "version": "3.3.12",
   "identifier": "app.gametime.ultra",
   "build": {
     "beforeDevCommand": "npm run dev",

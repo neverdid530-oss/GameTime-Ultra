@@ -141,7 +141,7 @@ function Card({ p, name, n, session, total, today, live, drag }) {
         "--alpha": p.opacity + "%",
       }}
       onMouseDown={(e) => {
-        if (!e.button && !p.lock) drag?.();
+        if (e.button===0) drag?.();
       }}
     >
       {p.artwork && <GameImage key={name} name={name} format={p.format||"Cover"} size={p.imageSize||74}/>}
@@ -155,7 +155,7 @@ function Card({ p, name, n, session, total, today, live, drag }) {
     </div>
   );
 }
-export function Studio({ overlay, hud, games = [], ...data }) {
+export function Studio({ overlay, hud, games = [], input, applying, updateInput, inputError, ...data }) {
   const [title, choose] = useState(""),
     [p, set] = useState(() => profile("")),
     [message, msg] = useState("");
@@ -167,9 +167,6 @@ export function Studio({ overlay, hud, games = [], ...data }) {
     window.addEventListener("storage", refresh);
     return () => window.removeEventListener("storage", refresh);
   }, [overlay, data.name]);
-  useEffect(() => {
-    if (overlay) hud(native.pass ? "pass" : "interactive");
-  }, [overlay, native.pass]);
   if (overlay) return <Card {...data} p={native} drag={() => hud("drag")} />;
   const sample = games.find(g=>g.title===title) || games.find(g=>g.title===data.name) || games[0];
   const preview = sample && sample.title!==data.name ? {
@@ -183,7 +180,8 @@ export function Studio({ overlay, hud, games = [], ...data }) {
   }
   function save() {
     try {
-      localStorage.setItem("hud:" + title, JSON.stringify(p));
+      const {lock,pass,...style}=p;
+      localStorage.setItem("hud:" + title, JSON.stringify(style));
       msg("Saved · " + (savedTitle(title) || "Default"));
     } catch {
       msg("Storage full");
@@ -217,7 +215,7 @@ export function Studio({ overlay, hud, games = [], ...data }) {
           <button
             key={label}
             aria-pressed={i === p.style}
-            onClick={() => patch({...preset(i),lock:p.lock,pass:p.pass})}
+            onClick={() => patch(preset(i))}
           >
             {label}
           </button>
@@ -293,8 +291,7 @@ export function Studio({ overlay, hud, games = [], ...data }) {
         </div>
       )}
       <small>
-        Drag widget labels to reorder. Drag the visible overlay to reposition
-        it.
+        Drag widget labels to reorder them. Save profile applies your layout and appearance.
       </small>
       <div className="line wrap">
         <select
@@ -326,23 +323,33 @@ export function Studio({ overlay, hud, games = [], ...data }) {
         ))}
       </div>
       <div className="line wrap">
-        {Object.entries({ lock: "Lock position", pass: "Click through" }).map(
-          ([k, label]) => (
-            <label key={k}>
-              <input
-                type="checkbox"
-                checked={!!p[k]}
-                onChange={(e) => patch({ [k]: e.target.checked })}
-              />
-              {label}
-            </label>
-          ),
-        )}
         <button className="primary" disabled={!p.widgets.length} onClick={save}>
           Save profile
         </button>
         {message}
       </div>
+      <h3>Overlay controls</h3>
+      <div className="line wrap">
+        {Object.entries({ lock: "Lock position", pass: "Click through" }).map(
+          ([k, label]) => (
+            <label key={k}>
+              <input
+                type="checkbox"
+                checked={input[k]}
+                disabled={applying}
+                onChange={(e) => updateInput({ ...input, [k]: e.target.checked })}
+              />
+              {label}
+            </label>
+          ),
+        )}
+      </div>
+      <small role="status">
+        {applying ? "Applying controls…" : input.pass ? "Clicks go to the game underneath." :
+          input.lock ? "Position locked. Enable Click through to pass clicks to the game." :
+          "Drag the overlay to move it."} Changes apply immediately to all profiles.
+      </small>
+      {inputError && <p role="alert">{inputError}</p>}
     </section>
   );
 }

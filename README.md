@@ -1,4 +1,4 @@
-# GameTime Ultra • v3.3.11 Eclipse
+# GameTime Ultra • v3.3.12 Eclipse
 
 Windows x64 playtime tracker built with React, Tauri 2, Rust and bundled SQLite.
 
@@ -27,7 +27,7 @@ Close GameTime, back up `%APPDATA%\app.gametime.ultra\playtime.sqlite3` and run 
 - Open Games → More info to match a Steam edition, see its gallery, set a custom shelf, or choose a cover. Save changes before leaving. HowLongToBeat opens an external search. Enter the estimated hours manually.
 - Settings accepts a SteamGridDB key. Keys stay in memory. Automatic artwork lookup is opt-in and sends running game titles. Metadata and artwork links persist locally. Image downloads use the WebView cache.
 - In Overview, Digital wellbeing merges simultaneous intervals. Running time includes background processes. Daily goals are reminders on this screen only.
-- Overlay includes Minimal, Neko Midnight, Neko Cloud, Glass and Performance. Select a profile, change widgets and click Save profile. Enable click-through after positioning. The Windows overlay is intended for windowed or borderless games.
+- Overlay includes Minimal, Neko Midnight, Neko Cloud, Glass and Performance. Select a profile, change widgets and click Save profile. Turn off both Click through and Lock position to drag the overlay. These two controls apply immediately across all games and persist independently of Save profile. A locked position is restored on startup when the monitor is available. The Windows overlay is intended for windowed or borderless games.
 - Performance uses system CPU and RAM, plus optional NVML on NVIDIA adapter zero. For FPS, run an external PresentMon capture limited to one game and swap chain. Link the local CSV while it is being written. FPS is estimated from up to 90 frame times. No driver, game hook or PresentMon binary is installed. Disconnect after playing. Missing readings display a dash.
 - Check your backup before updating. Existing purchase records are preserved in backups but spending tools are omitted from the UI.
 

@@ -346,7 +346,7 @@ fn main() {
                     if features::AUTO.load(std::sync::atomic::Ordering::Relaxed) {
                         if let Some(w)=handle.get_webview_window("overlay"){
                             if w.is_visible().ok()==Some(!playing) {
-                                let _=if playing {w.show()} else {w.hide()};
+                                let _=if playing {features::show_overlay(&w)} else {w.hide()};
                             }
                         }
                     }
@@ -380,6 +380,7 @@ fn main() {
             detection::extra_paths,detection::return_game, features::metadata, features::steam_details, features::discover_feed, features::usage, performance::capture, features::reference, features::counter, game_icon::game_icon,
             features::hud,
             features::fit_overlay,
+            features::overlay_input,
             features::artwork,
             features::lookup
         ])
