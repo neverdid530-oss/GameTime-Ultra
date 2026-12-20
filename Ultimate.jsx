@@ -352,7 +352,7 @@ export function About({ game: g, controls, info, setInfo, tab }) {
       )}
       {tab === "Files" && (
         <>
-          <p>Launch · {g.path || g.exe}</p>
+          <p>Launch · {g.path || "No path linked"}</p>
           <p className="filePath" role="status">Timer · {timerLabel(g, controls.paused)}</p>
           {!g.app&&<section className="panel flow"><h3>Alternative game executables</h3>
           <p>Choose the actual game clients started by your launcher. Multiple clients count as one session. The launch file stays the same.</p>

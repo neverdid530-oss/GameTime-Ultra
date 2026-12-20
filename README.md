@@ -1,4 +1,4 @@
-# GameTime Ultra • v3.3.10 Eclipse
+# GameTime Ultra • v3.3.11 Eclipse
 
 Windows x64 playtime tracker built with React, Tauri 2, Rust and bundled SQLite.
 
@@ -50,6 +50,7 @@ Close GameTime, back up `%APPDATA%\app.gametime.ultra\playtime.sqlite3` and run 
 ## New in v1.8
 
 - **Processes** looks for a new game when the same executable is in front for two scans, about 4–8 seconds. Automatic mode adds strong matches and puts other likely games in **For review**. Select **Ask first** to review every new title or **Off** to track only your existing library. Edit a suggested name before adding it. Pending playtime is stored separately until you approve it. Ignoring discards pending time, and **Ignored → Allow again** enables future detection.
+- **Reset Play executable** unlinks the Play shortcut only. Use Link executable to choose a new one. To stop timing as well, use Reset tracking process.
 - **Reset tracking** in the game options stops that game until you choose Set tracking process or Resume automatic tracking. Reset clears custom and alternative process links and preserves Play, artwork and recorded sessions.
 - **Launcher tracking** keeps the Play button separate from the session timer. Launch your game as usual. If a title in Games is missing time, open **Games → ••• → Set tracking process** and choose its running game executable. Click **Save timer**. Play keeps opening the original launcher and your existing sessions and deaths stay with the game. **Reset tracking process** restores the default rule. If Windows hides a path, enter the filename alone. A name-only rule may also count other programs with that filename.
 - **History** opens to collapsible days with session times, covers and daily totals. Choose a date range or Pick dates, filter by title, or switch to Games to compare totals. Overnight sessions split at local midnight and count once in the summary.

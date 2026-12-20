@@ -411,16 +411,31 @@ export function Options({ game: g, controls }) {
     try { await controls.save({title:g.title, trackingOnly:true, reset}); }
     catch (e) { warn(String(e)); saving(false); }
   }
+  async function unlinkPlay() {
+    saving(true);
+    try {
+      await invoke("reset_executable", {title:g.title,path:g.path});
+      await controls.reload();
+      modal(null);
+      controls.toast("Play executable unlinked. Tracking and history unchanged.");
+    } catch (e) {warn(String(e)); saving(false);}
+  }
+  const unlink = confirmReset === "play";
   if (confirmReset) return (
     <aside>
       <div role="dialog" aria-labelledby="resetTitle" className="panel modal flow">
-        <h2 id="resetTitle">Reset tracking for {displayTitle(g)}?</h2>
+        <h2 id="resetTitle">{unlink ? "Reset Play executable" : "Reset tracking"} for {displayTitle(g)}?</h2>
+        {unlink ? <>
+          <p className="filePath">{g.path}</p>
+          <p>Unlink this Play shortcut from GameTime? The file, tracking settings and playtime will stay unchanged.</p>
+        </> : <>
         <p>Stop this timer and clear its custom and alternative tracking processes. Your Play shortcut, playtime and history stay saved.</p>
         <p>Tracking stays off until you set a process or resume automatic tracking.</p>
+        </>}
         {error && <p role="alert">{error}</p>}
         <div className="line wrap">
           <button autoFocus disabled={savingReset} onClick={()=>{warn("");confirm(false)}}>Cancel</button>
-          <button className="primary" disabled={savingReset} onClick={()=>resetTracking(true)}>Reset tracking</button>
+          <button className="primary" disabled={savingReset} onClick={unlink ? unlinkPlay : ()=>resetTracking(true)}>{unlink ? "Unlink executable" : "Reset tracking"}</button>
         </div>
       </div>
     </aside>
@@ -494,12 +509,14 @@ export function Options({ game: g, controls }) {
         </button>
         <button onClick={() => modal({ type: "choose", game: g, app: g.app })}>
           <Link2 />
-          {g.custom_tracking
-            ? "Change Play executable"
-            : g.path
-              ? "Change executable"
-              : "Link executable"}
+          {g.path ? "Change Play executable" : "Link executable"}
         </button>
+        {g.path && !g.app && (
+          <button onClick={()=>confirm("play")}>
+            <ArrowLeft />
+            Reset Play executable
+          </button>
+        )}
         <button onClick={() => pref(g, "app", !g.app)}>
           <ArrowRightLeft />
           {g.app ? "Move to Games" : "Track as application"}

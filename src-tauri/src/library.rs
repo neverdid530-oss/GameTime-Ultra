@@ -66,6 +66,7 @@ pub fn save_program(
         tx.execute("DELETE FROM found_games WHERE key=? AND state='review'",[windows_path(p)]).map_err(err)?;
     }
     tx.execute("INSERT INTO games VALUES(?,?,?) ON CONFLICT(title) DO UPDATE SET exe=excluded.exe,path=excluded.path",params![name,file_key,path]).map_err(|e|if e.to_string().contains("UNIQUE"){"This executable name is already tracked. Check your library or archived titles.".into()}else{err(e)})?;
+    tx.execute("DELETE FROM timer_source WHERE title=?",[name]).map_err(err)?;
     tx.execute("INSERT INTO preferences(title,app) VALUES(?,?) ON CONFLICT(title) DO UPDATE SET app=excluded.app",params![name,app_kind]).map_err(err)?;
     tx.commit().map_err(err)?;
     if let Some(p) = &path {
@@ -99,6 +100,23 @@ pub fn preference(
     }
     Ok(())
 }
+// Unlink only the launch target. Keep automatic matching scoped to its original path.
+pub(crate) fn unlink_play(t:&mut Tracker,title:&str,path:&str)->ResultStr<()> {
+    let tx=t.db.transaction().map_err(err)?;
+    let changed=tx.execute("UPDATE games SET path=NULL WHERE title=? AND path=?",
+        params![title,path]).map_err(err)?;
+    if changed!=1 {return Err("The Play shortcut changed. Reopen the game menu.".into())}
+    tx.execute("INSERT OR REPLACE INTO timer_source(title,path) VALUES(?,?)",
+        params![title,path]).map_err(err)?;
+    tx.commit().map_err(err)
+}
+
+#[tauri::command]
+pub fn reset_executable(state:State<Mutex<Tracker>>,title:String,path:String)->ResultStr<()> {
+    let mut t=state.lock().map_err(err)?;
+    unlink_play(&mut t,&title,&path)
+}
+
 #[tauri::command]
 pub fn launch(state: State<Mutex<Tracker>>, title: String) -> ResultStr<()> {
     let raw: String = {

@@ -296,6 +296,8 @@ impl Discovery {
              path TEXT PRIMARY KEY COLLATE NOCASE,title TEXT NOT NULL REFERENCES games(title),exe TEXT NOT NULL);
            CREATE TABLE IF NOT EXISTS tracking_override(
              title TEXT PRIMARY KEY REFERENCES games(title), exe TEXT NOT NULL, path TEXT);
+           CREATE TABLE IF NOT EXISTS timer_source(
+             title TEXT PRIMARY KEY REFERENCES games(title),path TEXT NOT NULL);
            CREATE TABLE IF NOT EXISTS tracking_reset(
              title TEXT NOT NULL REFERENCES games(title),exe TEXT NOT NULL,path TEXT);
            CREATE INDEX IF NOT EXISTS reset_title ON tracking_reset(title);
@@ -331,9 +333,9 @@ struct Rule {
 }
 fn rules(db:&Connection)->ResultStr<Vec<Rule>>{
     let mut stmt=db.prepare_cached("SELECT g.title,coalesce(o.exe,g.exe),
-       CASE WHEN o.title IS NULL THEN g.path ELSE o.path END,o.title IS NOT NULL,
+       CASE WHEN o.title IS NULL THEN coalesce(g.path,s.path) ELSE o.path END,o.title IS NOT NULL,
        coalesce(p.app,0),(coalesce(p.archived,0) OR EXISTS(SELECT 1 FROM tracking_reset z WHERE z.title=g.title)) FROM games g
-       LEFT JOIN tracking_override o ON o.title=g.title LEFT JOIN preferences p ON p.title=g.title
+       LEFT JOIN timer_source s ON s.title=g.title LEFT JOIN tracking_override o ON o.title=g.title LEFT JOIN preferences p ON p.title=g.title
        UNION ALL SELECT x.title,x.exe,x.path,1,coalesce(p.app,0),coalesce(p.archived,0)
        FROM extra_games x LEFT JOIN preferences p ON p.title=x.title
        UNION ALL SELECT title,exe,path,1,0,1 FROM tracking_reset").map_err(err)?;
@@ -444,7 +446,7 @@ pub fn reset_timer(t:&mut Tracker,title:&str,resume:bool)->ResultStr<()> {
             ON p.title=g.title WHERE g.title=? AND coalesce(p.app,0)=0)",[title],|r|r.get(0)).map_err(err)?;
         if !eligible {return Err("Select a game to reset.".into())}
         tx.execute("INSERT INTO tracking_reset(title,exe,path)
-            SELECT title,exe,path FROM games WHERE title=?1 AND NOT EXISTS(SELECT 1 FROM tracking_reset WHERE title=?1)
+            SELECT g.title,g.exe,coalesce(g.path,s.path) FROM games g LEFT JOIN timer_source s ON s.title=g.title WHERE g.title=?1 AND NOT EXISTS(SELECT 1 FROM tracking_reset WHERE title=?1)
             UNION ALL SELECT title,exe,path FROM tracking_override WHERE title=?1
             UNION ALL SELECT title,exe,path FROM extra_games WHERE title=?1",[title]).map_err(err)?;
         tx.execute("DELETE FROM tracking_override WHERE title=?",[title]).map_err(err)?;
@@ -831,6 +833,41 @@ mod tests {
         t.scan(29,&scene(&[r"D:\New.exe"])).unwrap();
         assert!(t.detected.contains(title));
     }
+    #[test]
+    fn unlink_play_keeps_exact_timer_and_works_with_tracking_reset(){
+        let mut t=tracker();
+        let game=r"D:\Games\Silver Palace\SilverPalaceClient-Win64-Shipping.exe";
+        let title="Silver Palace";
+        for n in [10,12,20] {t.scan(n,&scene(&[game])).unwrap();}
+        assert!(library::unlink_play(&mut t,title,"stale.exe").is_err());
+        library::unlink_play(&mut t,title,game).unwrap();
+        t.scan(24,&scene(&[game])).unwrap();
+        let g=snapshot(&t).unwrap().into_iter().find(|g|g.title==title).unwrap();
+        assert!(g.path.is_none() && g.live);
+        assert_eq!(g.tracking_path.as_deref(),Some(game));
+        assert_eq!(g.sessions,[(10,24)]);
+        let mut t=Tracker::new(t.db).unwrap();
+        t.scan(28,&scene(&[r"E:\Other\SilverPalaceClient-Win64-Shipping.exe"])).unwrap();
+        assert!(!t.detected.contains(title));
+        reset_timer(&mut t,title,false).unwrap();
+        t.scan(32,&scene(&[game])).unwrap();
+        let g=snapshot(&t).unwrap().into_iter().find(|g|g.title==title).unwrap();
+        assert!(g.path.is_none() && g.tracking_path.is_none() && !g.live);
+        assert_eq!(g.sessions,[(10,24)]);
+    }
+
+    #[test]
+    fn unlink_after_reset_does_not_reactivate_timer(){
+        let mut t=tracker();
+        let path=r"D:\Games\Elden Ring\eldenring.exe";
+        t.db.execute("UPDATE games SET path=? WHERE title='Elden Ring'",[path]).unwrap();
+        reset_timer(&mut t,"Elden Ring",false).unwrap();
+        library::unlink_play(&mut t,"Elden Ring",path).unwrap();
+        for n in [1,4] {t.scan(n,&scene(&[path])).unwrap();}
+        let g=snapshot(&t).unwrap().into_iter().find(|g|g.title=="Elden Ring").unwrap();
+        assert!(g.path.is_none() && g.tracking_reset && !g.live);
+    }
+
     #[test]
     fn first_launch_is_backdated_and_survives_restart(){
         let mut t=tracker();

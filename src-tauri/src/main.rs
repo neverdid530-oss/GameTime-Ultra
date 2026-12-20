@@ -151,8 +151,8 @@ fn snapshot(t: &Tracker) -> ResultStr<Vec<Game>> {
         return Err(e.clone());
     }
     let mut q=t.db.prepare_cached("SELECT g.title,g.exe,g.path,coalesce(p.favorite,0),coalesce(p.archived,0),
-        coalesce(p.app,0),coalesce(d.n,0),o.exe,o.path,EXISTS(SELECT 1 FROM tracking_reset z WHERE z.title=g.title)
-        FROM games g LEFT JOIN preferences p ON p.title=g.title
+        coalesce(p.app,0),coalesce(d.n,0),o.exe,o.path,EXISTS(SELECT 1 FROM tracking_reset z WHERE z.title=g.title),s.path
+        FROM games g LEFT JOIN timer_source s ON s.title=g.title LEFT JOIN preferences p ON p.title=g.title
         LEFT JOIN deaths d ON d.title=g.title LEFT JOIN tracking_override o ON o.title=g.title
         ORDER BY g.title").map_err(err)?;
     let mut games=q.query_map([],|r|{
@@ -162,7 +162,7 @@ fn snapshot(t: &Tracker) -> ResultStr<Vec<Game>> {
         let tracked:Option<String>=r.get(7)?;
         let custom_tracking=tracked.is_some();
         let tracking_reset:bool=r.get(9)?;
-        let tracking_path=if tracking_reset {None} else if custom_tracking { r.get(8)? } else { path.clone() };
+        let tracking_path=if tracking_reset {None} else if custom_tracking { r.get(8)? } else { path.clone().or(r.get(10)?) };
         // The database key is normalized for matching. Preserve the actual filename in the UI.
         let filename = detection::basename(path.as_deref().unwrap_or(original.as_str()));
         let launcher = detection::is_launcher(filename);
@@ -375,6 +375,7 @@ fn main() {
             library::take_drop,
             library::pause_tracking,
             library::launch,
+            library::reset_executable,
             features::keys,
             detection::extra_paths,detection::return_game, features::metadata, features::steam_details, features::discover_feed, features::usage, performance::capture, features::reference, features::counter, game_icon::game_icon,
             features::hud,
