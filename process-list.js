@@ -33,6 +33,7 @@ export function matchFiles(library) {
   const normalize = (s) =>
     s.toLowerCase().replaceAll("/", String.fromCharCode(92));
   for (const g of library) {
+    if (g.tracking_reset) continue;
     const path = "tracking_path" in g ? g.tracking_path : g.path;
     if (path) paths.set(normalize(path), g);
     else names.set(g.exe.toLowerCase(), g);

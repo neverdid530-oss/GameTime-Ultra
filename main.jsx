@@ -229,13 +229,14 @@ function App() {
       await invoke("set_tracking", {
         title: data.title,
         value: data.value || null,
+        reset: !!data.reset,
       });
       await load();
       modal(null);
       toast(
         data.value
           ? "Tracking process saved. Play still opens the original program."
-          : "Tracking reset.",
+          : data.reset ? "Timer stopped. Playtime and history kept." : "Automatic tracking resumed.",
       );
       return;
     }
@@ -415,7 +416,7 @@ function App() {
           <div>
             GameTime
             <small>
-              ULTRA <span>v3.3.9</span>
+              ULTRA <span>v3.3.10</span>
             </small>
           </div>
         </div>

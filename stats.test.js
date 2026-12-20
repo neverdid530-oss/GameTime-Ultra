@@ -590,3 +590,9 @@ test("journal splits a live overnight session without inflating count",()=>{
   assert.deepEqual(days.map(group=>[group.seconds,group.rows[0].live]),[[1200,true],[600,false]]);
   assert.equal(data.total,1800);
 });
+
+test("reset titles stay in the library without a timer or active process badge",()=>{
+  const game={title:"Silver Palace",tracking_reset:true,exe:"Game.exe",tracking_path:null};
+  assert.match(timerLabel(game,false),/^Off/);
+  assert.ok(!matchFiles([game])("Game.exe","D:/Game.exe"));
+});

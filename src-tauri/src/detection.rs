@@ -296,6 +296,9 @@ impl Discovery {
              path TEXT PRIMARY KEY COLLATE NOCASE,title TEXT NOT NULL REFERENCES games(title),exe TEXT NOT NULL);
            CREATE TABLE IF NOT EXISTS tracking_override(
              title TEXT PRIMARY KEY REFERENCES games(title), exe TEXT NOT NULL, path TEXT);
+           CREATE TABLE IF NOT EXISTS tracking_reset(
+             title TEXT NOT NULL REFERENCES games(title),exe TEXT NOT NULL,path TEXT);
+           CREATE INDEX IF NOT EXISTS reset_title ON tracking_reset(title);
            CREATE TABLE IF NOT EXISTS discovery_settings(id INTEGER PRIMARY KEY, mode TEXT NOT NULL);
            INSERT OR IGNORE INTO discovery_settings VALUES(1,'auto');
            CREATE TABLE IF NOT EXISTS found_games(
@@ -329,10 +332,11 @@ struct Rule {
 fn rules(db:&Connection)->ResultStr<Vec<Rule>>{
     let mut stmt=db.prepare_cached("SELECT g.title,coalesce(o.exe,g.exe),
        CASE WHEN o.title IS NULL THEN g.path ELSE o.path END,o.title IS NOT NULL,
-       coalesce(p.app,0),coalesce(p.archived,0) FROM games g
+       coalesce(p.app,0),(coalesce(p.archived,0) OR EXISTS(SELECT 1 FROM tracking_reset z WHERE z.title=g.title)) FROM games g
        LEFT JOIN tracking_override o ON o.title=g.title LEFT JOIN preferences p ON p.title=g.title
        UNION ALL SELECT x.title,x.exe,x.path,1,coalesce(p.app,0),coalesce(p.archived,0)
-       FROM extra_games x LEFT JOIN preferences p ON p.title=x.title").map_err(err)?;
+       FROM extra_games x LEFT JOIN preferences p ON p.title=x.title
+       UNION ALL SELECT title,exe,path,1,0,1 FROM tracking_reset").map_err(err)?;
     let rows=stmt.query_map([],|r|{
         let exe:String=r.get(1)?;
         Ok(Rule{title:r.get(0)?,exe:basename(&exe).to_string(),path:r.get(2)?,explicit:r.get(3)?,app:r.get(4)?,archived:r.get(5)?})
@@ -429,13 +433,43 @@ pub fn available(db:&Connection,title:&str,exe:&str,path:Option<&str>)->ResultSt
     Ok(())
 }
 
+// Keep previous process identities out of discovery while the game is unbound.
+// These inactive rows never start sessions. The Play path stays in games.
+pub fn reset_timer(t:&mut Tracker,title:&str,resume:bool)->ResultStr<()> {
+    let tx=t.db.transaction().map_err(err)?;
+    if resume {
+        tx.execute("DELETE FROM tracking_reset WHERE title=?",[title]).map_err(err)?;
+    } else {
+        let eligible:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM games g LEFT JOIN preferences p
+            ON p.title=g.title WHERE g.title=? AND coalesce(p.app,0)=0)",[title],|r|r.get(0)).map_err(err)?;
+        if !eligible {return Err("Select a game to reset.".into())}
+        tx.execute("INSERT INTO tracking_reset(title,exe,path)
+            SELECT title,exe,path FROM games WHERE title=?1 AND NOT EXISTS(SELECT 1 FROM tracking_reset WHERE title=?1)
+            UNION ALL SELECT title,exe,path FROM tracking_override WHERE title=?1
+            UNION ALL SELECT title,exe,path FROM extra_games WHERE title=?1",[title]).map_err(err)?;
+        tx.execute("DELETE FROM tracking_override WHERE title=?",[title]).map_err(err)?;
+        tx.execute("DELETE FROM extra_games WHERE title=?",[title]).map_err(err)?;
+    }
+    tx.commit().map_err(err)?;
+    t.live.remove(title);
+    t.clients.remove(title);
+    t.detected.remove(title);
+    if t.pin.as_deref()==Some(title) {t.pin=None;}
+    Ok(())
+}
+
 pub fn set_override(t:&mut Tracker,title:&str,exe:&str,path:Option<&str>)->ResultStr<()> {
     if is_launcher(exe) || path.is_some_and(|p|is_launcher(basename(p))){return Err("Choose the actual game process after opening the launcher.".into())}
     available(&t.db,title,exe,path)?;
-    t.db.execute("INSERT INTO tracking_override(title,exe,path) VALUES(?,?,?)
+    let tx=t.db.transaction().map_err(err)?;
+    tx.execute("DELETE FROM tracking_reset WHERE title=?",[title]).map_err(err)?;
+    tx.execute("INSERT INTO tracking_override(title,exe,path) VALUES(?,?,?)
       ON CONFLICT(title) DO UPDATE SET exe=excluded.exe,path=excluded.path",params![title,exe,path]).map_err(err)?;
     if let Some(p)=path {
-        t.db.execute("DELETE FROM found_games WHERE key=? AND state='review'",[windows_path(p)]).map_err(err)?;
+        tx.execute("DELETE FROM found_games WHERE key=? AND state='review'",[windows_path(p)]).map_err(err)?;
+    }
+    tx.commit().map_err(err)?;
+    if let Some(p)=path {
         t.discovery.stop_review(p);
     }
     t.live.remove(title);
@@ -757,6 +791,47 @@ mod tests {
         assert!(!is_launcher(r"D:\MyLauncher\RealGame.exe"));
     }
     #[test]
+    fn reset_automatic_game_keeps_history_and_play_until_resumed(){
+        let mut t=tracker();
+        let client=r"D:\Games\Silver Palace\SilverPalaceClient-Win64-Shipping.exe";
+        for n in [10,12,20] {t.scan(n,&scene(&[client])).unwrap();}
+        let title="Silver Palace";
+        assert!(t.detected.contains(title));
+        reset_timer(&mut t,title,false).unwrap();
+        assert!(!t.live.contains_key(title) && !t.detected.contains(title));
+        let mut t=Tracker::new(t.db).unwrap();
+        for n in [24,28] {t.scan(n,&scene(&[client])).unwrap();}
+        let game=snapshot(&t).unwrap().into_iter().find(|g|g.title==title).unwrap();
+        assert!(game.tracking_reset && !game.live && !game.archived);
+        assert_eq!(game.path.as_deref(),Some(client));
+        assert_eq!(game.sessions,[(10,20)]);
+        reset_timer(&mut t,title,true).unwrap();
+        t.scan(32,&scene(&[client])).unwrap();
+        assert!(t.detected.contains(title));
+    }
+
+    #[test]
+    fn reset_clears_old_processes_and_manual_choice_reenables_only_selected_game(){
+        let mut t=tracker();
+        let title="Elden Ring";
+        let old=r"D:\Games\Alpha\Alpha.exe";
+        let alt=r"D:\Games\Beta\Beta.exe";
+        set_override(&mut t,title,"Alpha.exe",Some(old)).unwrap();
+        t.db.execute("INSERT INTO extra_games VALUES(?,?,?)",params![alt,title,"Beta.exe"]).unwrap();
+        reset_timer(&mut t,title,false).unwrap();
+        for n in [10,14,18,22] {
+            let p=if n<18 {old} else {alt};
+            t.scan(n,&scene(&[p,r"D:\Games\Cyberpunk2077.exe"])).unwrap();
+            assert_eq!(t.detected,HashSet::from(["Cyberpunk 2077".to_string()]));
+        }
+        assert!(set_override(&mut t,title,"launcher.exe",None).is_err());
+        set_override(&mut t,title,"New.exe",None).unwrap();
+        t.scan(25,&scene(&[alt])).unwrap();
+        assert!(!t.detected.contains(title));
+        t.scan(29,&scene(&[r"D:\New.exe"])).unwrap();
+        assert!(t.detected.contains(title));
+    }
+    #[test]
     fn first_launch_is_backdated_and_survives_restart(){
         let mut t=tracker();
         t.scan(10,&scene(&[FIRST,FIRST])).unwrap();
@@ -966,6 +1041,7 @@ pub fn extra_paths(state:State<Mutex<Tracker>>,title:String,action:String,path:O
             let list=rules(&t.db)?;
             let own=list.iter().filter(|r|r.title==title&&!r.app).collect::<Vec<_>>();
             if own.is_empty(){return Err("Game not found".into())}
+            if own.iter().all(|r|r.archived){return Err("Resume tracking or set the main tracking process first.".into())}
             if own.iter().any(|r|r.owns(&exe,Some(&raw))){return Err("This file is already tracked.".into())}
             t.db.execute("INSERT INTO extra_games(path,title,exe) VALUES(?,?,?)",params![raw,title,exe]).map_err(err)?;
         }

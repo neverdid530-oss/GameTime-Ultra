@@ -398,12 +398,33 @@ export function Library({ games, app, controls, settings, change }) {
 export function Options({ game: g, controls }) {
   const { modal, pref } = controls;
   const [editing, edit] = useState(false);
+  const [confirmReset, confirm] = useState(false);
+  const [savingReset, saving] = useState(false);
   const [draft, setDraft] = useState(displayTitle(g));
   const [error, warn] = useState("");
   function saveTitle(value) {
     try { controls.rename(g, value); }
     catch (e) { warn(e.message); }
   }
+  async function resetTracking(reset) {
+    saving(true);
+    try { await controls.save({title:g.title, trackingOnly:true, reset}); }
+    catch (e) { warn(String(e)); saving(false); }
+  }
+  if (confirmReset) return (
+    <aside>
+      <div role="dialog" aria-labelledby="resetTitle" className="panel modal flow">
+        <h2 id="resetTitle">Reset tracking for {displayTitle(g)}?</h2>
+        <p>Stop this timer and clear its custom and alternative tracking processes. Your Play shortcut, playtime and history stay saved.</p>
+        <p>Tracking stays off until you set a process or resume automatic tracking.</p>
+        {error && <p role="alert">{error}</p>}
+        <div className="line wrap">
+          <button autoFocus disabled={savingReset} onClick={()=>{warn("");confirm(false)}}>Cancel</button>
+          <button className="primary" disabled={savingReset} onClick={()=>resetTracking(true)}>Reset tracking</button>
+        </div>
+      </div>
+    </aside>
+  );
   if (editing) return (
     <aside>
       <form className="panel modal flow" onSubmit={e => { e.preventDefault(); saveTitle(draft); }}>
@@ -456,18 +477,13 @@ export function Options({ game: g, controls }) {
             Set tracking process
           </button>
         )}
-        {g.custom_tracking && (
-          <button
-            onClick={() =>
-              controls
-                .save({ title: g.title, value: "", trackingOnly: true })
-                .catch(controls.toast)
-            }
-          >
+        {(!g.app || g.tracking_reset) && (
+          <button disabled={savingReset} onClick={() => g.tracking_reset ? resetTracking(false) : confirm(true)}>
             <ArrowLeft />
-            Reset tracking process
+            {g.tracking_reset ? "Resume automatic tracking" : "Reset tracking process"}
           </button>
         )}
+        {error && <p role="alert">{error}</p>}
         <button onClick={() => controls.grid(g)}>
           <Images />
           SteamGridDB covers

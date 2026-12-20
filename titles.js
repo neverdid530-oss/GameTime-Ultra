@@ -27,6 +27,7 @@ export function timerLabel(game, paused) {
   const target = game.custom_tracking || !game.launcher
     ? game.tracking_path || game.exe
     : game.automatic_client;
+  if (game.tracking_reset) return "Off · Set a process or resume automatic tracking";
   if (paused) return "Paused";
   if (game.live && game.matched_client) return "Tracking · " + game.matched_client;
   if (game.live) return "Detecting game process…";

@@ -21,9 +21,9 @@ jobs:
           name: GameTime-Ultra-Windows
           path: src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
-  publish-eclipse-339:
+  publish-eclipse-3310:
     needs: desktop
-    if: github.event_name == 'push' && github.ref == 'refs/heads/eclipse-v3.2' && startsWith(github.event.head_commit.message, 'Release GameTime Ultra v3.3.9')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/eclipse-v3.2' && startsWith(github.event.head_commit.message, 'Release GameTime Ultra v3.3.10')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -41,9 +41,9 @@ jobs:
           files=(*.exe)
           test "${#files[@]}" = 1
           test -s "${files[0]}"
-          mv "${files[0]}" GameTime-Ultra-3.3.9-setup.exe
-          sha256sum GameTime-Ultra-3.3.9-setup.exe > SHA256SUMS.txt
-          gh release create v3.3.9 GameTime-Ultra-3.3.9-setup.exe SHA256SUMS.txt \
+          mv "${files[0]}" GameTime-Ultra-3.3.10-setup.exe
+          sha256sum GameTime-Ultra-3.3.10-setup.exe > SHA256SUMS.txt
+          gh release create v3.3.10 GameTime-Ultra-3.3.10-setup.exe SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "GameTime Ultra v3.3.9 · Compact overlay" \
-            --notes "Overlay cards and their native windows now resize to fit the game title, artwork and widgets. Removed the colored edge on Game Card. Windows x64 installer is unsigned. Back up your database before upgrading."
+            --title "GameTime Ultra v3.3.10 · Reset tracking" \
+            --notes "Reset tracking for any game, including automatically detected titles. Reset clears custom and alternative processes and stops the timer until you choose a process or resume automatic tracking. Play shortcuts and history stay saved. Windows x64 installer is unsigned. Back up your database before upgrading."

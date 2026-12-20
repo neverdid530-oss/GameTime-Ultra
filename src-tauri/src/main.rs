@@ -50,6 +50,7 @@ struct Game {
     matched_client: Option<String>,
     automatic_client: Option<&'static str>,
     custom_tracking: bool,
+    tracking_reset: bool,
     launcher: bool,
     favorite: bool,
     app: bool,
@@ -150,7 +151,7 @@ fn snapshot(t: &Tracker) -> ResultStr<Vec<Game>> {
         return Err(e.clone());
     }
     let mut q=t.db.prepare_cached("SELECT g.title,g.exe,g.path,coalesce(p.favorite,0),coalesce(p.archived,0),
-        coalesce(p.app,0),coalesce(d.n,0),o.exe,o.path
+        coalesce(p.app,0),coalesce(d.n,0),o.exe,o.path,EXISTS(SELECT 1 FROM tracking_reset z WHERE z.title=g.title)
         FROM games g LEFT JOIN preferences p ON p.title=g.title
         LEFT JOIN deaths d ON d.title=g.title LEFT JOIN tracking_override o ON o.title=g.title
         ORDER BY g.title").map_err(err)?;
@@ -160,7 +161,8 @@ fn snapshot(t: &Tracker) -> ResultStr<Vec<Game>> {
         let path:Option<String>=r.get(2)?;
         let tracked:Option<String>=r.get(7)?;
         let custom_tracking=tracked.is_some();
-        let tracking_path=if custom_tracking { r.get(8)? } else { path.clone() };
+        let tracking_reset:bool=r.get(9)?;
+        let tracking_path=if tracking_reset {None} else if custom_tracking { r.get(8)? } else { path.clone() };
         // The database key is normalized for matching. Preserve the actual filename in the UI.
         let filename = detection::basename(path.as_deref().unwrap_or(original.as_str()));
         let launcher = detection::is_launcher(filename);
@@ -168,7 +170,7 @@ fn snapshot(t: &Tracker) -> ResultStr<Vec<Game>> {
         let live=t.detected.contains(&title);
         let matched_client=if live {t.clients.get(&title).cloned()} else {None};
         let automatic_client=if launcher && !custom_tracking {detection::title_alias(&title)} else {None};
-        Ok(Game{live,matched_client,automatic_client,title,exe,path,tracking_path,custom_tracking,launcher,
+        Ok(Game{live,tracking_reset,matched_client,automatic_client,title,exe,path,tracking_path,custom_tracking,launcher,
             favorite:r.get(3)?,archived:r.get(4)?,app:r.get(5)?,deaths:r.get(6)?,
             active_seconds:None,sessions:Vec::new()})
     }).map_err(err)?.collect::<Result<Vec<_>,_>>().map_err(err)?;
@@ -197,16 +199,13 @@ fn discovery_change(state:State<Mutex<Tracker>>, action:String, key:String, valu
     state.lock().map_err(err)?.discovery_change(&action,&key,&value)
 }
 #[tauri::command]
-fn set_tracking(state:State<Mutex<Tracker>>, title:String, value:Option<String>) -> ResultStr<()> {
+fn set_tracking(state:State<Mutex<Tracker>>, title:String, value:Option<String>, reset:Option<bool>) -> ResultStr<()> {
     let binding=value.as_deref().map(library::program).transpose()?;
     let mut t=state.lock().map_err(err)?;
     if let Some((exe,path))=binding {
         detection::set_override(&mut t,&title,&exe,path.as_deref())
     } else {
-        t.db.execute("DELETE FROM tracking_override WHERE title=?",[&title]).map_err(err)?;
-        t.live.remove(&title);
-        t.detected.remove(&title);
-        Ok(())
+        detection::reset_timer(&mut t,&title,!reset.unwrap_or(false))
     }
 }
 #[tauri::command]

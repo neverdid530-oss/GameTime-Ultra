@@ -31,8 +31,15 @@ fn restore(t:&mut Tracker,file:&Path)->ResultStr<()>{
     t.db.execute("ATTACH DATABASE ? AS saved",[file.to_str().ok_or("Invalid path")?]).map_err(err)?;
     let result=(||->ResultStr<()>{
         let tx=t.db.transaction().map_err(err)?;
+        for name in ["tracking_reset","extra_games"] {
+            tx.execute(&format!("DELETE FROM main.{name}"),[]).map_err(err)?;
+        }
         for name in TABLES.iter().rev(){tx.execute(&format!("DELETE FROM main.{name}"),[]).map_err(err)?;}
         for name in TABLES{tx.execute(&format!("INSERT INTO main.{name} SELECT * FROM saved.{name}"),[]).map_err(err)?;}
+        for name in ["tracking_reset","extra_games"] {
+            let exists:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM saved.sqlite_master WHERE type='table' AND name=?)",[name],|r|r.get(0)).map_err(err)?;
+            if exists {tx.execute(&format!("INSERT INTO main.{name} SELECT * FROM saved.{name}"),[]).map_err(err)?;}
+        }
         tx.commit().map_err(err)
     })();
     t.db.execute("DETACH DATABASE saved",[]).map_err(err)?;
